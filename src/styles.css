@@ -12,3 +12,31 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 @media(max-width:760px){.topbar{height:72px;padding:0 21px}.nav-links{display:none;position:absolute;z-index:10;top:71px;left:0;right:0;background:var(--paper);padding:22px;flex-direction:column;gap:20px;border-bottom:1px solid var(--line)}.nav-links.nav-open{display:flex}.nav-actions{gap:10px}.login-button{display:none}.nav-cta{padding:11px 13px}.mobile-menu-button{display:flex;flex-direction:column;gap:5px;border:0;background:none;padding:8px;margin-left:auto;margin-right:10px}.mobile-menu-button span{width:20px;height:2px;background:var(--green)}.hero{display:flex;flex-direction:column;align-items:stretch;padding:58px 21px 58px;gap:30px}.hero h1{font-size:56px;letter-spacing:-3.5px}.hero-description{font-size:13px}.hero-visual{height:350px;margin:0;width:100%}.hero-bottom-note{left:21px;bottom:22px}.services-section{padding:75px 21px}.section-heading{display:block}.section-heading h2,.how-intro h2{font-size:39px}.section-heading>p{margin-top:18px}.service-grid{grid-template-columns:repeat(2,1fr);gap:11px}.service-card{min-height:180px;padding:17px 14px}.service-tag{right:9px;top:60px;font-size:7px}.service-card small{font-size:9px;max-width:145px}.how-section{display:block;padding:80px 21px}.steps{margin-top:42px;gap:14px}.step{padding-left:12px}.step h3{font-size:11px}.step p{font-size:9px}.step-icon{margin:19px 0 12px}.pro-banner{margin:0 21px 65px;padding:35px 26px;display:block}.pro-banner h2{font-size:32px}.pro-banner button{margin-top:25px}.banner-leaf{right:-10px}footer{padding:23px 21px;gap:12px;flex-wrap:wrap}.footer-brand{width:100%}}
 @media(max-width:390px){.hero h1{font-size:49px}.search-card{gap:6px;padding:7px}.search-icon{padding:0 4px}.search-card button{padding:12px 11px}.service-tag{display:none}.hero-visual{height:315px}.steps{gap:9px}.step{padding-left:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+/* Product-flow refinements */
+.search-card:focus-within{border-color:#a8bd8b;box-shadow:0 0 0 4px #a8bd8b22,0 14px 40px #2745320d}
+.search-field input:focus-visible{outline:0}
+.selected-service-note{display:flex;align-items:center;gap:9px;margin:12px 0 0 4px;font-size:11px;color:var(--muted)}
+.selected-service-note>span{color:#89968b}
+.selected-service-note strong{color:var(--green);font-weight:700}
+.selected-service-note button{border:0;background:none;color:#78965a;text-decoration:underline;text-underline-offset:3px;font-size:11px;padding:3px}
+.search-feedback{display:flex;flex-direction:column;gap:5px;max-width:495px;margin-top:13px;padding:13px 15px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:11px;line-height:1.6}
+.search-feedback strong{font-size:12px;color:var(--deep)}
+.search-feedback span{color:var(--muted)}
+.search-feedback.error{border-color:#e8c6b9;background:#fff8f5}
+.search-feedback.error strong{color:#a44f37}
+.search-feedback.success{border-color:#cbdcba;background:#f7faef}
+.search-feedback.success strong{color:#42683b}
+.search-feedback.info{border-color:#d6dfd0}
+.service-card.selected{background:#f1f6e9;border-color:#a9bd8b;box-shadow:0 0 0 2px #a9bd8b33}
+.service-card:focus-visible,.nav-cta:focus-visible,.search-card button:focus-visible,.pro-banner button:focus-visible,.theme-toggle:focus-visible,.mobile-menu-button:focus-visible{outline:3px solid #9bb879;outline-offset:3px}
+.dark-theme .selected-service-note strong{color:#c5dba2}
+.dark-theme .search-feedback{background:#223329;border-color:#405442}
+.dark-theme .search-feedback strong{color:#e5eee0}
+.dark-theme .search-feedback span{color:#b0bdb0}
+.dark-theme .search-feedback.error{background:#382923;border-color:#765044}
+.dark-theme .search-feedback.error strong{color:#f0b9a5}
+.dark-theme .search-feedback.success{background:#263a2a;border-color:#526d4c}
+.dark-theme .search-feedback.success strong{color:#c5dfa9}
+.dark-theme .service-card.selected{background:#2c402e;border-color:#819d69}
+@media(max-width:760px){.search-feedback{max-width:none}.selected-service-note{flex-wrap:wrap}.hero-copy{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

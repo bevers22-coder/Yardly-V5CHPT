@@ -56,7 +56,7 @@ function App() {
       document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (!/^\\d{5}$/.test(zip.trim())) {
+    if (!/^\d{5}$/.test(zip.trim())) {
       setNotice({ type: "error", title: "Check your ZIP code", message: "Enter a valid 5-digit ZIP code so we know where you need help." });
       document.getElementById("zip-search")?.focus();
       return;

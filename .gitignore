@@ -8,3 +8,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
+
+# Local Yardly database files
+backend/data/*.sqlite3
+backend/data/*.db

@@ -40,3 +40,6 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 .dark-theme .service-card.selected{background:#2c402e;border-color:#819d69}
 @media(max-width:760px){.search-feedback{max-width:none}.selected-service-note{flex-wrap:wrap}.hero-copy{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.search-card button:disabled{cursor:wait;opacity:.72;transform:none}
+.search-feedback{overflow-wrap:anywhere}

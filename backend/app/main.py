@@ -1,10 +1,16 @@
-from fastapi import FastAPI
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from app.database import initialize_database, list_services, save_search
 
 app = FastAPI(
     title="Yardly API",
     description="Backend API for the Yardly local outdoor-services marketplace.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -15,9 +21,17 @@ app.add_middleware(
     ],
     allow_origin_regex=r"https://.*\.app\.github\.dev",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
+
+# Create the local database and seed the service catalogue on first run.
+initialize_database()
+
+
+class SearchCreate(BaseModel):
+    service_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$")
+    zip_code: str = Field(pattern=r"^\d{5}$")
 
 
 @app.get("/")
@@ -26,6 +40,7 @@ def read_root():
         "name": "Yardly API",
         "status": "running",
         "docs": "/docs",
+        "version": "0.2.0",
     }
 
 
@@ -34,5 +49,35 @@ def health_check():
     return {
         "status": "healthy",
         "service": "yardly-api",
-        "version": "0.1.0",
+        "version": "0.2.0",
+    }
+
+
+@app.get("/api/services")
+def get_services():
+    """Return the active service catalogue used by the Yardly frontend."""
+    return {"services": list_services()}
+
+
+@app.post("/api/searches", status_code=201)
+def create_search(search: SearchCreate):
+    """Save a homeowner's service and ZIP-code search intent."""
+    service = next(
+        (item for item in list_services() if item["id"] == search.service_id),
+        None,
+    )
+    if service is None:
+        raise HTTPException(status_code=404, detail="That Yardly service was not found.")
+
+    search_id = str(uuid4())
+    created_at = datetime.now(timezone.utc).isoformat()
+    save_search(search_id, search.service_id, search.zip_code, created_at)
+
+    return {
+        "id": search_id,
+        "status": "saved",
+        "service": service["name"],
+        "zip_code": search.zip_code,
+        "created_at": created_at,
+        "message": "Your search was saved. Provider matching is not available yet, and no professionals have been contacted.",
     }

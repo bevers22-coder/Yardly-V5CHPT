@@ -34,7 +34,7 @@ function App() {
       })
       .then((data) => {
         if (cancelled) return;
-        if (Array.isArray(data.services) && data.services.length > 0) setServiceOptions(data.services);
+        if (Array.isArray(data.services) && data.services.length > 0) setServiceOptions(data.services.map((service) => ({ ...service, detail: service.description })));
         setApiStatus("online");
       })
       .catch(() => { if (!cancelled) setApiStatus("offline"); });

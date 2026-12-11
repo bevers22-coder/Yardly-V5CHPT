@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 
 const services = [
-  { icon: "✳", name: "Lawn care", detail: "Mowing, edging and recurring upkeep", tag: "Everyday essential" },
-  { icon: "❋", name: "Landscaping", detail: "Planting, mulch and outdoor upgrades", tag: "Make it yours" },
-  { icon: "▧", name: "Yard cleanup", detail: "Leaves, branches and seasonal resets", tag: "Fresh start" },
-  { icon: "❄", name: "Snow removal", detail: "Driveways, paths and walkways", tag: "Seasonal help" },
+  { id: "lawn-care", icon: "✳", name: "Lawn care", detail: "Mowing, edging and recurring upkeep", tag: "Everyday essential" },
+  { id: "landscaping", icon: "❋", name: "Landscaping", detail: "Planting, mulch and outdoor upgrades", tag: "Make it yours" },
+  { id: "yard-cleanup", icon: "▧", name: "Yard cleanup", detail: "Leaves, branches and seasonal resets", tag: "Fresh start" },
+  { id: "snow-removal", icon: "❄", name: "Snow removal", detail: "Driveways, paths and walkways", tag: "Seasonal help" },
 ];
 
 function App() {
   const [zip, setZip] = useState("");
   const [selectedService, setSelectedService] = useState("");
+  const [serviceOptions, setServiceOptions] = useState(services);
+  const [apiStatus, setApiStatus] = useState("checking");
+  const [isSearching, setIsSearching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     try { return window.localStorage.getItem("yardly-theme") === "dark"; }
@@ -22,6 +25,22 @@ function App() {
     catch { /* Theme still works when storage is unavailable. */ }
   }, [darkMode]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/services")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Service catalogue unavailable");
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled) return;
+        if (Array.isArray(data.services) && data.services.length > 0) setServiceOptions(data.services.map((service) => ({ ...service, detail: service.description })));
+        setApiStatus("online");
+      })
+      .catch(() => { if (!cancelled) setApiStatus("offline"); });
+    return () => { cancelled = true; };
+  }, []);
+
   function focusSearch(service) {
     if (service) setSelectedService(service);
     setNotice(null);
@@ -30,7 +49,7 @@ function App() {
     window.setTimeout(() => document.getElementById("zip-search")?.focus(), 350);
   }
 
-  function handleSearch(event) {
+  async function handleSearch(event) {
     event.preventDefault();
     if (!selectedService) {
       setNotice({ type: "error", title: "Choose a service first", message: "Select the kind of yard help you need, then enter your ZIP code." });
@@ -42,11 +61,37 @@ function App() {
       document.getElementById("zip-search")?.focus();
       return;
     }
-    setNotice({
-      type: "success",
-      title: "Your search details are ready",
-      message: `You’re looking for ${selectedService.toLowerCase()} in ${zip.trim()}. Live provider matching is the next feature we’re building, so no request has been sent yet.`,
-    });
+
+    const service = serviceOptions.find((item) => item.name === selectedService);
+    if (!service) {
+      setNotice({ type: "error", title: "Choose your service again", message: "That service is no longer available. Please select it again." });
+      return;
+    }
+
+    setIsSearching(true);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/searches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service_id: service.id, zip_code: zip.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Yardly couldn't save your search.");
+      setNotice({
+        type: "success",
+        title: "Your search was saved",
+        message: `We saved your ${service.name.toLowerCase()} search for ${zip.trim()}. Provider matching is still being built, so no professionals have been contacted.`,
+      });
+    } catch {
+      setNotice({
+        type: "error",
+        title: "Yardly couldn't save your search",
+        message: "Make sure the Yardly API is running in your Codespace, then try again. Your search has not been saved.",
+      });
+    } finally {
+      setIsSearching(false);
+    }
   }
 
   function showComingSoon(feature) {
@@ -84,11 +129,11 @@ function App() {
                 <span>YOUR ZIP CODE</span>
                 <input id="zip-search" value={zip} onChange={(event) => { setZip(event.target.value.replace(/[^0-9]/g, "").slice(0, 5)); setNotice(null); }} placeholder="Enter 5-digit ZIP" inputMode="numeric" autoComplete="postal-code" maxLength={5} />
               </label>
-              <button type="submit">Get started <span>→</span></button>
+              <button type="submit" disabled={isSearching}>{isSearching ? "Saving..." : "Get started"} <span>→</span></button>
             </form>
             {selectedService && <div className="selected-service-note"><span>Selected service</span><strong>{selectedService}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
             {notice && <div className={`search-feedback ${notice.type}`} role="status"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
-            <div className="trust-note"><span className="trust-check">✓</span><span>Built for homeowners. Designed for local pros.</span></div>
+            <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly marketplace connected." : apiStatus === "offline" ? "Start the Yardly API to save your search." : "Connecting to Yardly..."}</span></div>
           </div>
 
           <div className="hero-visual" role="img" aria-label="Illustration of a welcoming backyard with a house, lawn and garden">
@@ -111,7 +156,7 @@ function App() {
         <section className="services-section" id="services">
           <div className="section-heading"><div><div className="eyebrow">START WITH WHAT YOU NEED</div><h2>What can we help<br className="desktop-break" /> you <em>take care of?</em></h2></div><p>Choose a service to start your search. We’re building a network that makes it easier to find dependable help for the work around your home.</p></div>
           <div className="service-grid">
-            {services.map((service, index) => (
+            {serviceOptions.map((service, index) => (
               <button type="button" className={selectedService === service.name ? "service-card selected" : "service-card"} key={service.name} aria-pressed={selectedService === service.name} onClick={() => focusSearch(service.name)}>
                 <span className="service-topline"><span className="service-icon">{service.icon}</span><span className="service-number">0{index + 1}</span></span>
                 <span className="service-tag">{service.tag}</span><strong>{service.name}</strong><small>{service.detail}</small><span className="service-arrow">↗</span>

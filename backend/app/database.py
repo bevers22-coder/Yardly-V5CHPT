@@ -1,0 +1,91 @@
+"""Small SQLite persistence layer for Yardly's first marketplace workflows."""
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+DEFAULT_DATABASE_PATH = Path(__file__).resolve().parent.parent / "data" / "yardly.sqlite3"
+DATABASE_PATH = Path(os.getenv("YARDLY_DATABASE_PATH", str(DEFAULT_DATABASE_PATH)))
+
+SERVICE_SEEDS = (
+    ("lawn-care", "Lawn care", "Mowing, edging and recurring upkeep", "✳", "Everyday essential"),
+    ("landscaping", "Landscaping", "Planting, mulch and outdoor upgrades", "❋", "Make it yours"),
+    ("yard-cleanup", "Yard cleanup", "Leaves, branches and seasonal resets", "▧", "Fresh start"),
+    ("snow-removal", "Snow removal", "Driveways, paths and walkways", "❄", "Seasonal help"),
+)
+
+
+def connect(database_path: Path = DATABASE_PATH) -> sqlite3.Connection:
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def initialize_database(database_path: Path = DATABASE_PATH) -> None:
+    with connect(database_path) as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS services (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE,
+                description TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                tag TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS searches (
+                id TEXT PRIMARY KEY,
+                service_id TEXT NOT NULL REFERENCES services(id),
+                zip_code TEXT NOT NULL CHECK(length(zip_code) = 5),
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_searches_zip_created ON searches(zip_code, created_at)"
+        )
+        connection.executemany(
+            """
+            INSERT OR IGNORE INTO services (id, name, description, icon, tag)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            SERVICE_SEEDS,
+        )
+
+
+def list_services(database_path: Path = DATABASE_PATH) -> list[dict[str, Any]]:
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT id, name, description, icon, tag
+            FROM services WHERE is_active = 1 ORDER BY name
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_search(
+    search_id: str,
+    service_id: str,
+    zip_code: str,
+    created_at: str,
+    database_path: Path = DATABASE_PATH,
+) -> None:
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO searches (id, service_id, zip_code, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (search_id, service_id, zip_code, created_at),
+        )

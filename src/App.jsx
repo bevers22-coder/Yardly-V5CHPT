@@ -1,16 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-const services = [
-  { id: "lawn-care", icon: "✳", name: "Lawn care", detail: "Mowing, edging and recurring upkeep", tag: "Everyday essential" },
-  { id: "landscaping", icon: "❋", name: "Landscaping", detail: "Planting, mulch and outdoor upgrades", tag: "Make it yours" },
-  { id: "yard-cleanup", icon: "▧", name: "Yard cleanup", detail: "Leaves, branches and seasonal resets", tag: "Fresh start" },
-  { id: "snow-removal", icon: "❄", name: "Snow removal", detail: "Driveways, paths and walkways", tag: "Seasonal help" },
+const fallbackServices = [
+  { id: "lawn-care", icon: "✳", name: "Lawn care", description: "Mowing, edging and recurring upkeep", tag: "Everyday essential" },
+  { id: "landscaping", icon: "❋", name: "Landscaping", description: "Planting, mulch and outdoor upgrades", tag: "Make it yours" },
+  { id: "yard-cleanup", icon: "▧", name: "Yard cleanup", description: "Leaves, branches and seasonal resets", tag: "Fresh start" },
+  { id: "snow-removal", icon: "❄", name: "Snow removal", description: "Driveways, paths and walkways", tag: "Seasonal help" },
 ];
 
 function App() {
   const [zip, setZip] = useState("");
   const [selectedService, setSelectedService] = useState("");
-  const [serviceOptions, setServiceOptions] = useState(services);
+  const [serviceOptions, setServiceOptions] = useState(fallbackServices);
   const [apiStatus, setApiStatus] = useState("checking");
   const [isSearching, setIsSearching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -19,6 +19,11 @@ function App() {
     catch { return false; }
   });
   const [notice, setNotice] = useState(null);
+
+  const selectedServiceDetails = useMemo(
+    () => serviceOptions.find((service) => service.name === selectedService),
+    [serviceOptions, selectedService]
+  );
 
   useEffect(() => {
     try { window.localStorage.setItem("yardly-theme", darkMode ? "dark" : "light"); }
@@ -34,7 +39,9 @@ function App() {
       })
       .then((data) => {
         if (cancelled) return;
-        if (Array.isArray(data.services) && data.services.length > 0) setServiceOptions(data.services.map((service) => ({ ...service, detail: service.description })));
+        if (Array.isArray(data.services) && data.services.length > 0) {
+          setServiceOptions(data.services.map((service) => ({ ...service, description: service.description || service.detail || "" })));
+        }
         setApiStatus("online");
       })
       .catch(() => { if (!cancelled) setApiStatus("offline"); });
@@ -51,20 +58,15 @@ function App() {
 
   async function handleSearch(event) {
     event.preventDefault();
-    if (!selectedService) {
+    if (!selectedServiceDetails) {
       setNotice({ type: "error", title: "Choose a service first", message: "Select the kind of yard help you need, then enter your ZIP code." });
       document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (!/^\d{5}$/.test(zip.trim())) {
+    const cleanZip = zip.trim();
+    if (!/^\d{5}$/.test(cleanZip)) {
       setNotice({ type: "error", title: "Check your ZIP code", message: "Enter a valid 5-digit ZIP code so we know where you need help." });
       document.getElementById("zip-search")?.focus();
-      return;
-    }
-
-    const service = serviceOptions.find((item) => item.name === selectedService);
-    if (!service) {
-      setNotice({ type: "error", title: "Choose your service again", message: "That service is no longer available. Please select it again." });
       return;
     }
 
@@ -74,20 +76,20 @@ function App() {
       const response = await fetch("/api/searches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service_id: service.id, zip_code: zip.trim() }),
+        body: JSON.stringify({ service_id: selectedServiceDetails.id, zip_code: cleanZip }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Yardly couldn't save your search.");
       setNotice({
         type: "success",
         title: "Your search was saved",
-        message: `We saved your ${service.name.toLowerCase()} search for ${zip.trim()}. Provider matching is still being built, so no professionals have been contacted.`,
+        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " search for " + cleanZip + ". Provider matching is still being built, so no professionals have been contacted.",
       });
-    } catch {
+    } catch (error) {
       setNotice({
         type: "error",
         title: "Yardly couldn't save your search",
-        message: "Make sure the Yardly API is running in your Codespace, then try again. Your search has not been saved.",
+        message: error.message || "Make sure the Yardly API is running, then try again. Your search has not been saved.",
       });
     } finally {
       setIsSearching(false);
@@ -95,20 +97,26 @@ function App() {
   }
 
   function showComingSoon(feature) {
-    setNotice({ type: "info", title: `${feature} is coming soon`, message: "We’re building Yardly in stages. The marketplace, accounts and booking tools will be introduced as they’re ready." });
+    setNotice({ type: "info", title: feature + " is coming soon", message: "We’re building Yardly in stages. Accounts, provider matching and booking tools will be introduced as they’re ready." });
     document.getElementById("home-search")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setMenuOpen(false);
+  }
+
+  function closeMenu() {
     setMenuOpen(false);
   }
 
   return (
     <div className={darkMode ? "site-shell dark-theme" : "site-shell"}>
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="Yardly home"><span className="brand-mark">y</span><span>yardly<span className="brand-period">.</span></span></a>
-        <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span></span><span></span></button>
-        <nav className={menuOpen ? "nav-links nav-open" : "nav-links"} aria-label="Main navigation">
-          <a href="#services" onClick={() => setMenuOpen(false)}>Services</a>
-          <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
-          <a href="#pros" onClick={() => setMenuOpen(false)}>For professionals</a>
+        <a className="brand" href="#top" aria-label="Yardly home" onClick={closeMenu}><span className="brand-mark">y</span><span>yardly<span className="brand-period">.</span></span></a>
+        <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} aria-controls="primary-navigation"><span></span><span></span></button>
+        <nav id="primary-navigation" className={menuOpen ? "nav-links nav-open" : "nav-links"} aria-label="Main navigation">
+          <a href="#services" onClick={closeMenu}>Services</a>
+          <a href="#why-yardly" onClick={closeMenu}>Why Yardly</a>
+          <a href="#how-it-works" onClick={closeMenu}>How it works</a>
+          <a href="#pros" onClick={closeMenu}>For professionals</a>
         </nav>
         <div className="nav-actions">
           <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)} aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"} title={darkMode ? "Light mode" : "Dark mode"}>{darkMode ? "☼" : "◐"}</button>
@@ -117,23 +125,25 @@ function App() {
         </div>
       </header>
 
-      <main id="top">
-        <section className="hero">
+      <main id="main-content">
+        <section className="hero" id="top">
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot"></span> YOUR OUTDOOR TO-DO LIST, HANDLED</div>
             <h1>A better yard<br />starts with <em>Yardly.</em></h1>
             <p className="hero-description">Find the help your outdoor space needs. From the weekly mow to a full backyard refresh, Yardly is being built to make hiring local yard pros feel refreshingly simple.</p>
-            <form className="search-card" id="home-search" onSubmit={handleSearch} noValidate>
+            <form className="search-card" id="home-search" onSubmit={handleSearch} noValidate aria-label="Start a yard service search">
               <div className="search-icon" aria-hidden="true">⌕</div>
               <label className="search-field" htmlFor="zip-search">
                 <span>YOUR ZIP CODE</span>
-                <input id="zip-search" value={zip} onChange={(event) => { setZip(event.target.value.replace(/[^0-9]/g, "").slice(0, 5)); setNotice(null); }} placeholder="Enter 5-digit ZIP" inputMode="numeric" autoComplete="postal-code" maxLength={5} />
+                <input id="zip-search" value={zip} onChange={(event) => { setZip(event.target.value.replace(/[^0-9]/g, "").slice(0, 5)); setNotice(null); }} placeholder="Enter 5-digit ZIP" inputMode="numeric" autoComplete="postal-code" maxLength={5} aria-describedby="zip-help" />
+                <span id="zip-help" className="visually-hidden">Enter five digits. Choose a service below before submitting.</span>
               </label>
               <button type="submit" disabled={isSearching}>{isSearching ? "Saving..." : "Get started"} <span>→</span></button>
             </form>
-            {selectedService && <div className="selected-service-note"><span>Selected service</span><strong>{selectedService}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
-            {notice && <div className={`search-feedback ${notice.type}`} role="status"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
-            <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly marketplace connected." : apiStatus === "offline" ? "Start the Yardly API to save your search." : "Connecting to Yardly..."}</span></div>
+            {selectedServiceDetails && <div className="selected-service-note"><span>Selected service</span><strong>{selectedServiceDetails.name}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
+            {notice && <div className={"search-feedback " + notice.type} role="status" aria-live="polite"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
+            <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly marketplace connected." : apiStatus === "offline" ? "Search preview available · API connection needed to save." : "Connecting to Yardly..."}</span></div>
+            <p className="search-disclaimer">No booking or provider contact happens when you submit this early-access search.</p>
           </div>
 
           <div className="hero-visual" role="img" aria-label="Illustration of a welcoming backyard with a house, lawn and garden">
@@ -157,31 +167,49 @@ function App() {
           <div className="section-heading"><div><div className="eyebrow">START WITH WHAT YOU NEED</div><h2>What can we help<br className="desktop-break" /> you <em>take care of?</em></h2></div><p>Choose a service to start your search. We’re building a network that makes it easier to find dependable help for the work around your home.</p></div>
           <div className="service-grid">
             {serviceOptions.map((service, index) => (
-              <button type="button" className={selectedService === service.name ? "service-card selected" : "service-card"} key={service.name} aria-pressed={selectedService === service.name} onClick={() => focusSearch(service.name)}>
+              <button type="button" className={selectedService === service.name ? "service-card selected" : "service-card"} key={service.id} aria-pressed={selectedService === service.name} onClick={() => focusSearch(service.name)}>
                 <span className="service-topline"><span className="service-icon">{service.icon}</span><span className="service-number">0{index + 1}</span></span>
-                <span className="service-tag">{service.tag}</span><strong>{service.name}</strong><small>{service.detail}</small><span className="service-arrow">↗</span>
+                <span className="service-tag">{service.tag}</span><strong>{service.name}</strong><small>{service.description}</small><span className="service-arrow" aria-hidden="true">↗</span>
               </button>
             ))}
           </div>
           <div className="services-footnote"><span>✳</span> Start with the job. Yardly will help simplify the rest.</div>
         </section>
 
+        <section className="why-section" id="why-yardly">
+          <div className="why-heading"><div className="eyebrow">A LITTLE LESS BACK-AND-FORTH</div><h2>Yard care should fit<br /><em>into your life.</em></h2><p>We’re designing Yardly to make the process clearer for the people who need the work done and the people who do it.</p></div>
+          <div className="why-grid">
+            <article className="why-card"><span className="why-icon">⌕</span><span className="why-kicker">01 / FOR HOMEOWNERS</span><h3>Start with the job.</h3><p>Describe the kind of outdoor help you’re looking for and the area where you need it.</p></article>
+            <article className="why-card"><span className="why-icon">⌂</span><span className="why-kicker">02 / FOR LOCAL PROS</span><h3>Make your work easier to find.</h3><p>Yardly is being built to give independent professionals a place to showcase their services.</p></article>
+            <article className="why-card"><span className="why-icon">↗</span><span className="why-kicker">03 / THE BIGGER PICTURE</span><h3>Keep the process clear.</h3><p>Our goal is to bring discovery, communication and the job details into one straightforward experience.</p></article>
+          </div>
+        </section>
+
         <section className="how-section" id="how-it-works">
-          <div className="how-intro"><div className="eyebrow">A BETTER WAY TO GET IT DONE</div><h2>More time enjoying.<br /><em>Less time coordinating.</em></h2><p>Yardly is designed around one simple idea: finding and working with a local yard-care professional shouldn’t take more effort than the job itself.</p></div>
+          <div className="how-intro"><div className="eyebrow">A BETTER WAY TO GET IT DONE</div><h2>More time enjoying.<br /><em>Less time coordinating.</em></h2><p>Here’s the experience we’re working toward. The marketplace is still under development, and we’ll make each step available as it’s ready.</p></div>
           <div className="steps">
             <article className="step"><span className="step-number">01</span><div className="step-icon">⌕</div><h3>Tell us what you need</h3><p>Pick a service and share the ZIP code where the work needs to happen.</p></article>
-            <article className="step"><span className="step-number">02</span><div className="step-icon">⌂</div><h3>Connect with a local pro</h3><p>Yardly is being built to help you discover professionals in your area.</p></article>
-            <article className="step"><span className="step-number">03</span><div className="step-icon">✳</div><h3>Get back to your day</h3><p>Spend less time organizing yard work and more time enjoying your space.</p></article>
+            <article className="step"><span className="step-number">02</span><div className="step-icon">⌂</div><h3>Find the right local pro</h3><p>Provider profiles and local matching are on the roadmap, not live yet.</p></article>
+            <article className="step"><span className="step-number">03</span><div className="step-icon">✳</div><h3>Get the job moving</h3><p>Quotes, scheduling and job updates are planned for a future release.</p></article>
           </div>
         </section>
 
         <section className="pro-banner" id="pros">
-          <div className="pro-copy"><div className="eyebrow">FOR THE PEOPLE WHO GET IT DONE</div><h2>Great work deserves<br /><em>to get noticed.</em></h2><p>Yardly is being built to help independent yard-care professionals meet more customers and grow their business.</p></div>
+          <div className="pro-copy"><div className="eyebrow">FOR THE PEOPLE WHO GET IT DONE</div><h2>Great work deserves<br /><em>to get noticed.</em></h2><p>Yardly is being built to help independent yard-care professionals meet more customers and grow their business.</p><div className="pro-benefits"><span><b>✓</b> Showcase your services</span><span><b>✓</b> Reach nearby homeowners</span><span><b>✓</b> Grow at your own pace</span></div></div>
           <button onClick={() => showComingSoon("Professional sign-up")}>I’m a yard pro <span>↗</span></button><div className="banner-leaf">✳</div>
+        </section>
+
+        <section className="faq-section" aria-labelledby="faq-title">
+          <div><div className="eyebrow">GOOD TO KNOW</div><h2 id="faq-title">A few things<br /><em>before you start.</em></h2></div>
+          <div className="faq-list">
+            <article><h3>Can I book a yard-care professional today?</h3><p>Not yet. Yardly is in active development. The current search form saves your service and ZIP code, but it does not contact providers or create a booking.</p></article>
+            <article><h3>What happens to my search?</h3><p>It is saved in the development database so we can test the early search flow. It is not a confirmed service request.</p></article>
+            <article><h3>Are professional accounts open?</h3><p>Not yet. Professional profiles, homeowner accounts and the booking workflow are planned for upcoming development.</p></article>
+          </div>
         </section>
       </main>
 
-      <footer><a className="brand footer-brand" href="#top"><span className="brand-mark">y</span><span>yardly<span className="brand-period">.</span></span></a><span>Made for the love of outside.</span><span>© {new Date().getFullYear()} Yardly</span></footer>
+      <footer><a className="brand footer-brand" href="#top"><span className="brand-mark">y</span><span>yardly<span className="brand-period">.</span></span></a><span>Made for the love of outside.</span><span>Early build · © {new Date().getFullYear()} Yardly</span></footer>
     </div>
   );
 }

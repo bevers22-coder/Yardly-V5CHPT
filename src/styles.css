@@ -43,3 +43,37 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 
 .search-card button:disabled{cursor:wait;opacity:.72;transform:none}
 .search-feedback{overflow-wrap:anywhere}
+
+
+/* Homeowner journey and accessibility polish */
+.skip-link{position:absolute;left:16px;top:-60px;z-index:100;background:var(--green);color:#fff;padding:11px 15px;border-radius:7px;text-decoration:none;font-size:13px;font-weight:700}
+.skip-link:focus{top:12px}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.search-disclaimer{max-width:495px;margin:10px 2px 0;color:#929d93;font-size:10px;line-height:1.6}
+.why-section{max-width:1224px;margin:0 auto;padding:105px 0 112px;display:grid;grid-template-columns:.72fr 1.28fr;gap:76px;align-items:center}
+.why-heading h2,.faq-section h2{font:700 46px/1.12 Manrope,sans-serif;letter-spacing:-2.5px;color:var(--deep);margin:17px 0}
+.why-heading h2 em,.faq-section h2 em{font-family:Georgia,serif;font-weight:400;color:#78965a;letter-spacing:-2px}
+.why-heading>p{max-width:310px;color:#7b877e;font-size:12px;line-height:1.9}
+.why-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+.why-card{min-height:235px;padding:23px 19px;background:#f1f4ec;border:1px solid #e7ecdf;border-radius:10px}
+.why-icon{display:grid;place-items:center;width:39px;height:39px;margin-bottom:23px;border-radius:12px;background:#e2ead7;color:#557449;font-size:22px}
+.why-kicker{display:block;color:#91a184;font-size:8px;font-weight:700;letter-spacing:1px}
+.why-card h3{font:700 14px/1.45 Manrope,sans-serif;color:#294a37;margin:11px 0 8px}
+.why-card p{color:#7b877e;font-size:10px;line-height:1.8;margin:0}
+.pro-benefits{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:20px}
+.pro-benefits span{font-size:10px;color:#637663;font-weight:600}
+.pro-benefits b{color:#77965a;margin-right:5px}
+.faq-section{max-width:1224px;margin:0 auto;padding:0 0 110px;display:grid;grid-template-columns:.72fr 1.28fr;gap:76px}
+.faq-section h2{font-size:39px}
+.faq-list{border-top:1px solid var(--line)}
+.faq-list article{padding:19px 0;border-bottom:1px solid var(--line)}
+.faq-list h3{font:700 13px Manrope,sans-serif;color:var(--deep);margin:0 0 8px}
+.faq-list p{font-size:11px;line-height:1.8;color:#7b877e;margin:0;max-width:680px}
+.dark-theme .why-heading h2,.dark-theme .faq-section h2,.dark-theme .faq-list h3{color:#e6eee4}
+.dark-theme .why-card{background:#223329;border-color:#34473a}
+.dark-theme .why-card h3{color:#e0eadf}
+.dark-theme .why-card p,.dark-theme .why-heading>p,.dark-theme .faq-list p{color:#a4b2a6}
+.dark-theme .pro-benefits span{color:#b6c5b2}
+@media(max-width:1050px){.why-section,.faq-section{padding-left:30px;padding-right:30px;gap:40px}}
+@media(max-width:760px){.why-section{display:block;padding:78px 21px}.why-heading h2,.faq-section h2{font-size:38px}.why-heading>p{max-width:440px}.why-grid{grid-template-columns:1fr;gap:10px;margin-top:30px}.why-card{min-height:0;padding:19px}.why-icon{margin-bottom:14px}.faq-section{display:block;padding:0 21px 78px}.faq-list{margin-top:28px}.pro-benefits{gap:9px 15px}.search-disclaimer{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.skip-link{transition:none!important}}

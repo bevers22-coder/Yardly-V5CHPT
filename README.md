@@ -88,3 +88,33 @@ python -m unittest discover -s tests -v
 7. Add production security, automated tests, monitoring, and deployment.
 
 Never commit passwords, API keys, local database files, or `.env` files.
+
+
+## Run the complete app with Docker
+
+The repository includes a production-style single-container build. It compiles the React frontend, runs the FastAPI backend, and serves both from one origin.
+
+Requirements: Docker Desktop or Docker Engine with the Compose plugin.
+
+From the repository root:
+
+```bash
+docker compose up --build
+```
+
+Then open `http://localhost:8000`. The API documentation is at `http://localhost:8000/docs`, and the health check is at `http://localhost:8000/api/health`.
+
+Stop the app with `Ctrl+C`. The named Docker volume `yardly_data` keeps the SQLite database when the container is recreated. To intentionally erase this local test data, run `docker compose down --volumes`.
+
+For a hosted deployment, use a platform that supports Docker containers and persistent storage. Keep the `/data` mount persistent; otherwise SQLite data may disappear when a host replaces the container. SQLite is suitable for this early single-instance preview, not the final national marketplace. Before real customers, move to managed PostgreSQL, add authentication and operational monitoring, and review privacy/security requirements.
+
+## About Streamlit hosting
+
+Yardly's current interface is React + Vite, with a FastAPI backend. Streamlit Community Cloud runs Streamlit Python applications; it does not directly host this React application from the current entry point. The Docker setup above preserves the existing interface and is the intended launch path for this codebase. We can build a separate Streamlit version if that is specifically required, but that would mean rebuilding the interface rather than simply uploading this repository.
+
+## Deployment configuration
+
+- `YARDLY_DATABASE_PATH` — SQLite file path. The container defaults to `/data/yardly.sqlite3`.
+- `YARDLY_CORS_ORIGINS` — optional comma-separated list of trusted browser origins when the frontend and API are hosted separately. When the app is served from the same origin by the Docker image, no extra production CORS origin is needed.
+
+Do not put secrets in frontend environment variables. Anything bundled into a Vite frontend is visible to visitors.

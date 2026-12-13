@@ -2,7 +2,7 @@
 FROM node:20-alpine AS frontend
 WORKDIR /build
 COPY package*.json ./
-RUN npm ci
+RUN npm install
 COPY index.html vite.config.js ./
 COPY src ./src
 RUN npm run build

@@ -19,9 +19,10 @@ SERVICE_SEEDS = (
 
 def connect(database_path: Path = DATABASE_PATH) -> sqlite3.Connection:
     database_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(database_path)
+    connection = sqlite3.connect(database_path, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 10000")
     return connection
 
 
@@ -59,6 +60,14 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
             """,
             SERVICE_SEEDS,
         )
+
+
+def check_database(database_path: Path = DATABASE_PATH) -> dict[str, str]:
+    """Verify SQLite can be opened and queried before reporting healthy."""
+    with connect(database_path) as connection:
+        connection.execute("SELECT 1").fetchone()
+        connection.execute("SELECT COUNT(*) FROM services").fetchone()
+    return {"status": "connected", "engine": "sqlite"}
 
 
 def list_services(database_path: Path = DATABASE_PATH) -> list[dict[str, Any]]:

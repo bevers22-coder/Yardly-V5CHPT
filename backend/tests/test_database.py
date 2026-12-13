@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.database import list_services, save_search
+from app.database import check_database, list_services, save_search
 
 
 class DatabaseTests(unittest.TestCase):
@@ -13,6 +13,15 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(
                 {service["id"] for service in services},
                 {"lawn-care", "landscaping", "yard-cleanup", "snow-removal"},
+            )
+
+    def test_database_health_check_confirms_connection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            list_services(database_path)
+            self.assertEqual(
+                check_database(database_path),
+                {"status": "connected", "engine": "sqlite"},
             )
 
     def test_search_is_saved(self):

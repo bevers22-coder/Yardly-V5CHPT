@@ -1,0 +1,81 @@
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+class ApiHttpTests(unittest.TestCase):
+    """Exercise the real ASGI routes, request validation, and HTTP responses."""
+
+    def setUp(self):
+        self.client = TestClient(app)
+
+    def test_health_route_reports_database_status(self):
+        with patch(
+            "app.main.check_database",
+            return_value={"status": "connected", "engine": "sqlite"},
+        ):
+            response = self.client.get("/api/health")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["status"], "healthy")
+        self.assertEqual(payload["database"]["engine"], "sqlite")
+        self.assertIn("frontend", payload)
+
+    def test_health_route_returns_503_when_database_is_unavailable(self):
+        with patch("app.main.check_database", side_effect=RuntimeError("database down")):
+            response = self.client.get("/api/health")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("database is not ready", response.json()["detail"])
+
+    def test_services_route_returns_catalogue(self):
+        services = [{"id": "lawn-care", "name": "Lawn care"}]
+        with patch("app.main.list_services", return_value=services):
+            response = self.client.get("/api/services")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"services": services})
+
+    def test_search_route_saves_valid_request(self):
+        services = [{"id": "lawn-care", "name": "Lawn care"}]
+        with (
+            patch("app.main.list_services", return_value=services),
+            patch("app.main.save_search") as save_search,
+        ):
+            response = self.client.post(
+                "/api/searches",
+                json={"service_id": "lawn-care", "zip_code": "60540"},
+            )
+
+        self.assertEqual(response.status_code, 201)
+        payload = response.json()
+        self.assertEqual(payload["status"], "saved")
+        self.assertEqual(payload["zip_code"], "60540")
+        self.assertEqual(payload["service"], "Lawn care")
+        self.assertEqual(len(payload["id"]), 36)
+        save_search.assert_called_once()
+        self.assertIn("no professionals have been contacted", payload["message"])
+
+    def test_search_route_rejects_invalid_zip(self):
+        response = self.client.post(
+            "/api/searches",
+            json={"service_id": "lawn-care", "zip_code": "6054"},
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_search_route_rejects_unknown_service(self):
+        with patch("app.main.list_services", return_value=[]):
+            response = self.client.post(
+                "/api/searches",
+                json={"service_id": "unknown-service", "zip_code": "60540"},
+            )
+
+        self.assertEqual(response.status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

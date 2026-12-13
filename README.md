@@ -118,3 +118,16 @@ Yardly's current interface is React + Vite, with a FastAPI backend. Streamlit Co
 - `YARDLY_CORS_ORIGINS` — optional comma-separated list of trusted browser origins when the frontend and API are hosted separately. When the app is served from the same origin by the Docker image, no extra production CORS origin is needed.
 
 Do not put secrets in frontend environment variables. Anything bundled into a Vite frontend is visible to visitors.
+
+
+## Preview launch checklist and smoke test
+
+See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for the hosting requirements, deployment checks, current limitations, and rollback notes.
+
+After starting the Docker container, run the read-only smoke test from the repository root:
+
+```bash
+python scripts/smoke_test.py http://127.0.0.1:8000
+```
+
+It checks that the homepage is served, the API and SQLite database are healthy, the service catalogue loads, and invalid ZIP input is rejected. It does not create a search record.

@@ -29,3 +29,11 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - run: python -m unittest discover -s tests -v
         working-directory: backend
+
+  container:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Yardly container
+        run: docker build -t yardly:ci .

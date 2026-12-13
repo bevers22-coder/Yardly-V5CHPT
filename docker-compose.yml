@@ -1,0 +1,15 @@
+services:
+  yardly:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      YARDLY_DATABASE_PATH: /data/yardly.sqlite3
+    volumes:
+      - yardly_data:/data
+    restart: unless-stopped
+
+volumes:
+  yardly_data:

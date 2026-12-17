@@ -56,7 +56,9 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 
 - `GET /api/health` — confirms that the API is running.
 - `GET /api/services` — returns the active service catalogue.
-- `POST /api/searches` — validates and saves a service + five-digit ZIP-code request draft, with optional project notes (up to 500 characters) and a preferred timeframe.
+- `POST /api/searches` — saves a service + ZIP-code request draft and returns exact ZIP/service preview-profile matches.
+- `POST /api/professionals` — creates an early-access professional profile.
+- `GET /api/professionals?zip_code=60540&service_id=lawn-care` — finds profiles for an exact ZIP and service.
 
 Example request:
 
@@ -67,7 +69,7 @@ Example request:
 }
 ```
 
-A saved search is only an expression of interest/request draft. Optional project notes and timing are stored with it. It does not contact providers, create a confirmed job, or book a service. Provider discovery, accounts, job workflows, messaging, and payments are not implemented yet.
+A saved search is only an expression of interest/request draft. Optional project notes and timing are stored with it. It does not contact providers, create a confirmed job, or book a service. Professional early-access profiles and exact ZIP/service directory matching are implemented as a preview. Listings are not verified, there is no login or ownership protection yet, and the directory does not contact providers. Homeowner accounts, job workflows, messaging, and payments are not implemented yet.
 
 ## Run backend tests
 

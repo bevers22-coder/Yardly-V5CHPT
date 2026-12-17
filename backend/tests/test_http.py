@@ -81,7 +81,8 @@ class ApiHttpTests(unittest.TestCase):
         self.assertEqual(payload["project_details"], "Mow and edge front and back lawn.")
         self.assertEqual(payload["timeframe"], "next-week")
         save_search.assert_called_once()
-        self.assertEqual(save_search.call_args.args[4:], ("Mow and edge front and back lawn.", "next-week"))
+        self.assertEqual(save_search.call_args.kwargs["project_details"], "Mow and edge front and back lawn.")
+        self.assertEqual(save_search.call_args.kwargs["timeframe"], "next-week")
 
     def test_search_route_rejects_unknown_timeframe(self):
         response = self.client.post(

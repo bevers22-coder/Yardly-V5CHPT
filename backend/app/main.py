@@ -99,13 +99,15 @@ def create_search(search: SearchCreate):
 
     search_id = str(uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
-    save_search(search_id, search.service_id, search.zip_code, created_at)
+    save_search(search_id, search.service_id, search.zip_code, created_at, search.project_details.strip(), search.timeframe)
 
     return {
         "id": search_id,
         "status": "saved",
         "service": service["name"],
         "zip_code": search.zip_code,
+        "project_details": search.project_details.strip(),
+        "timeframe": search.timeframe,
         "created_at": created_at,
         "message": "Your search was saved. Provider matching is not available yet, and no professionals have been contacted.",
     }

@@ -125,7 +125,7 @@ function App() {
   }
 
   function showComingSoon(feature) {
-    setNotice({ type: "info", title: feature + " is coming soon", message: "We’re building Yardly in stages. Accounts, provider matching and booking tools will be introduced as they’re ready." });
+    setNotice({ type: "info", title: feature + " is coming soon", message: "We’re building Yardly in stages. Secure accounts, verified provider matching and booking tools will be introduced as they’re ready." });
     document.getElementById("home-search")?.scrollIntoView({ behavior: "smooth", block: "center" });
     setMenuOpen(false);
   }
@@ -235,7 +235,7 @@ function App() {
           <div className="how-intro"><div className="eyebrow">A BETTER WAY TO GET IT DONE</div><h2>More time enjoying.<br /><em>Less time coordinating.</em></h2><p>Here’s the experience we’re working toward. The marketplace is still under development, and we’ll make each step available as it’s ready.</p></div>
           <div className="steps">
             <article className="step"><span className="step-number">01</span><div className="step-icon">⌕</div><h3>Tell us what you need</h3><p>Pick a service and share the ZIP code where the work needs to happen.</p></article>
-            <article className="step"><span className="step-number">02</span><div className="step-icon">⌂</div><h3>Find the right local pro</h3><p>Provider profiles and local matching are on the roadmap, not live yet.</p></article>
+            <article className="step"><span className="step-number">02</span><div className="step-icon">⌂</div><h3>Find the right local pro</h3><p>Early-access profiles can appear for exact ZIP and service matches. Listings are not verified.</p></article>
             <article className="step"><span className="step-number">03</span><div className="step-icon">✳</div><h3>Get the job moving</h3><p>Quotes, scheduling and job updates are planned for a future release.</p></article>
           </div>
         </section>
@@ -268,9 +268,9 @@ function App() {
         <section className="faq-section" aria-labelledby="faq-title">
           <div><div className="eyebrow">GOOD TO KNOW</div><h2 id="faq-title">A few things<br /><em>before you start.</em></h2></div>
           <div className="faq-list">
-            <article><h3>Can I book a yard-care professional today?</h3><p>Not yet. Yardly is in active development. The current search form saves your service and ZIP code, but it does not contact providers or create a booking.</p></article>
+            <article><h3>Can I book a yard-care professional today?</h3><p>Not yet. Yardly can show self-submitted preview profiles for an exact ZIP and service match, but listings are not verified. Searches do not contact providers or create a booking.</p></article>
             <article><h3>What happens to my search?</h3><p>It is saved in the development database so we can test the early search flow. It is not a confirmed service request.</p></article>
-            <article><h3>Are professional accounts open?</h3><p>Not yet. Professional profiles, homeowner accounts and the booking workflow are planned for upcoming development.</p></article>
+            <article><h3>Are professional accounts open?</h3><p>Early-access professional profiles are available as unverified preview listings. Secure accounts, profile ownership, verification and booking are still in development.</p></article>
           </div>
         </section>
       </main>

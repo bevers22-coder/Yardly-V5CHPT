@@ -60,6 +60,36 @@ class ApiHttpTests(unittest.TestCase):
         save_search.assert_called_once()
         self.assertIn("no professionals have been contacted", payload["message"])
 
+    def test_search_route_saves_optional_project_details_and_timeframe(self):
+        services = [{"id": "lawn-care", "name": "Lawn care"}]
+        with (
+            patch("app.main.list_services", return_value=services),
+            patch("app.main.save_search") as save_search,
+        ):
+            response = self.client.post(
+                "/api/searches",
+                json={
+                    "service_id": "lawn-care",
+                    "zip_code": "60540",
+                    "project_details": "Mow and edge front and back lawn.",
+                    "timeframe": "next-week",
+                },
+            )
+
+        self.assertEqual(response.status_code, 201)
+        payload = response.json()
+        self.assertEqual(payload["project_details"], "Mow and edge front and back lawn.")
+        self.assertEqual(payload["timeframe"], "next-week")
+        save_search.assert_called_once()
+        self.assertEqual(save_search.call_args.args[4:], ("Mow and edge front and back lawn.", "next-week"))
+
+    def test_search_route_rejects_unknown_timeframe(self):
+        response = self.client.post(
+            "/api/searches",
+            json={"service_id": "lawn-care", "zip_code": "60540", "timeframe": "tomorrow"},
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_search_route_rejects_invalid_zip(self):
         response = self.client.post(
             "/api/searches",

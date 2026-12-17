@@ -24,6 +24,27 @@ class DatabaseTests(unittest.TestCase):
                 {"status": "connected", "engine": "sqlite"},
             )
 
+    def test_search_project_details_and_timeframe_are_saved(self):
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_search(
+                "search-details-1",
+                "lawn-care",
+                "60540",
+                "2026-12-17T12:00:00+00:00",
+                database_path,
+                project_details="Mow and edge the front lawn.",
+                timeframe="next-week",
+            )
+            with sqlite3.connect(database_path) as connection:
+                row = connection.execute(
+                    "SELECT project_details, timeframe FROM searches WHERE id = ?",
+                    ("search-details-1",),
+                ).fetchone()
+            self.assertEqual(row, ("Mow and edge the front lawn.", "next-week"))
+
     def test_search_is_saved(self):
         import sqlite3
 

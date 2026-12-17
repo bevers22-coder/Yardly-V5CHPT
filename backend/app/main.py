@@ -55,9 +55,9 @@ class SearchCreate(BaseModel):
 class ProfessionalCreate(BaseModel):
     contact_name: str = Field(min_length=2, max_length=80)
     business_name: str = Field(min_length=2, max_length=100)
-    email: str = Field(min_length=6, max_length=254, pattern=r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    email: str = Field(min_length=6, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
     service_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$")
-    zip_code: str = Field(pattern=r"^\\d{5}$")
+    zip_code: str = Field(pattern=r"^\d{5}$")
     description: str = Field(default="", max_length=500)
 
 
@@ -160,7 +160,7 @@ def register_professional(profile: ProfessionalCreate):
 
 @app.get("/api/professionals")
 def get_professionals(zip_code: str, service_id: str):
-    if not re.fullmatch(r"\\d{5}", zip_code):
+    if not re.fullmatch(r"\d{5}", zip_code):
         raise HTTPException(status_code=422, detail="Enter a valid five-digit ZIP code.")
     service = next((item for item in list_services() if item["id"] == service_id), None)
     if service is None:

@@ -50,6 +50,20 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
             )
             """
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS professionals (
+                id TEXT PRIMARY KEY,
+                contact_name TEXT NOT NULL,
+                business_name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                service_id TEXT NOT NULL REFERENCES services(id),
+                zip_code TEXT NOT NULL CHECK(length(zip_code) = 5),
+                description TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE(email, service_id, zip_code)
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_professionals_service_zip ON professionals(service_id, zip_code)")
         # Additive migration keeps existing local preview databases compatible.
         search_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(searches)").fetchall()
@@ -108,3 +122,32 @@ def save_search(
             """,
             (search_id, service_id, zip_code, created_at, project_details, timeframe),
         )
+
+
+def create_professional(
+    professional_id: str, contact_name: str, business_name: str, email: str,
+    service_id: str, zip_code: str, description: str, created_at: str,
+    database_path: Path = DATABASE_PATH,
+) -> None:
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        connection.execute(
+            """INSERT INTO professionals
+            (id, contact_name, business_name, email, service_id, zip_code, description, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (professional_id, contact_name, business_name, email.lower(), service_id, zip_code, description, created_at),
+        )
+
+
+def find_professionals(
+    service_id: str, zip_code: str, database_path: Path = DATABASE_PATH
+) -> list[dict[str, Any]]:
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        rows = connection.execute(
+            """SELECT id, business_name, service_id, zip_code, description, created_at
+            FROM professionals WHERE service_id = ? AND zip_code = ?
+            ORDER BY created_at DESC LIMIT 20""",
+            (service_id, zip_code),
+        ).fetchall()
+    return [dict(row) for row in rows]

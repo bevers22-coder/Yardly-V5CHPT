@@ -9,6 +9,8 @@ const fallbackServices = [
 
 function App() {
   const [zip, setZip] = useState("");
+  const [projectDetails, setProjectDetails] = useState("");
+  const [timeframe, setTimeframe] = useState("flexible");
   const [selectedService, setSelectedService] = useState("");
   const [serviceOptions, setServiceOptions] = useState(fallbackServices);
   const [apiStatus, setApiStatus] = useState("checking");
@@ -76,14 +78,14 @@ function App() {
       const response = await fetch("/api/searches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service_id: selectedServiceDetails.id, zip_code: cleanZip }),
+        body: JSON.stringify({ service_id: selectedServiceDetails.id, zip_code: cleanZip, project_details: projectDetails.trim(), timeframe }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Yardly couldn't save your search.");
       setNotice({
         type: "success",
         title: "Your search was saved",
-        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " search for " + cleanZip + ". Provider matching is still being built, so no professionals have been contacted.",
+        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " request draft for " + cleanZip + (timeframe !== "flexible" ? " (" + timeframe.replaceAll("-", " ") + ")" : "") + ". Provider matching is still being built, so no professionals have been contacted.",
       });
     } catch (error) {
       setNotice({
@@ -140,6 +142,24 @@ function App() {
               </label>
               <button type="submit" disabled={isSearching}>{isSearching ? "Saving..." : "Get started"} <span>→</span></button>
             </form>
+            <details className="request-details">
+              <summary>Add a few project details <span>Optional · helps shape your request</span></summary>
+              <div className="request-details-fields">
+                <label htmlFor="project-details">What would you like help with?</label>
+                <textarea id="project-details" value={projectDetails} maxLength={500} onChange={(event) => setProjectDetails(event.target.value)} placeholder="For example: mow the front and back lawn, trim the edges, and haul away clippings." />
+                <div className="request-details-bottom">
+                  <label htmlFor="project-timeframe">When do you need it?</label>
+                  <select id="project-timeframe" value={timeframe} onChange={(event) => setTimeframe(event.target.value)}>
+                    <option value="flexible">I'm flexible</option>
+                    <option value="this-week">This week</option>
+                    <option value="next-week">Next week</option>
+                    <option value="this-month">This month</option>
+                    <option value="planning-ahead">Just planning ahead</option>
+                  </select>
+                  <span>{projectDetails.length}/500</span>
+                </div>
+              </div>
+            </details>
             {selectedServiceDetails && <div className="selected-service-note"><span>Selected service</span><strong>{selectedServiceDetails.name}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
             {notice && <div className={"search-feedback " + notice.type} role="status" aria-live="polite"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
             <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly marketplace connected." : apiStatus === "offline" ? "Search preview available · API connection needed to save." : "Connecting to Yardly..."}</span></div>

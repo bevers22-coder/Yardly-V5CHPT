@@ -91,6 +91,38 @@ class ApiHttpTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_professional_registration_and_exact_zip_search(self):
+        services = [{"id": "lawn-care", "name": "Lawn care"}]
+        payload = {
+            "contact_name": "Jordan Smith", "business_name": "Green Edge Lawn Co.",
+            "email": "jordan@example.com", "service_id": "lawn-care",
+            "zip_code": "60540", "description": "Weekly mowing and edging.",
+        }
+        with patch("app.main.list_services", return_value=services), patch("app.main.create_professional") as create_profile:
+            response = self.client.post("/api/professionals", json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["status"], "published_preview")
+        self.assertEqual(create_profile.call_args.args[1:7], (
+            "Jordan Smith", "Green Edge Lawn Co.", "jordan@example.com",
+            "lawn-care", "60540", "Weekly mowing and edging.",
+        ))
+
+    def test_professional_registration_rejects_invalid_email(self):
+        response = self.client.post("/api/professionals", json={
+            "contact_name": "Jordan Smith", "business_name": "Green Edge Lawn Co.",
+            "email": "not-an-email", "service_id": "lawn-care", "zip_code": "60540",
+        })
+        self.assertEqual(response.status_code, 422)
+
+    def test_professional_search_returns_exact_zip_service_matches(self):
+        profiles = [{"id": "p1", "business_name": "Green Edge Lawn Co.", "zip_code": "60540"}]
+        with patch("app.main.list_services", return_value=[{"id": "lawn-care", "name": "Lawn care"}]), patch("app.main.find_professionals", return_value=profiles) as find_profiles:
+            response = self.client.get("/api/professionals?zip_code=60540&service_id=lawn-care")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["professionals"], profiles)
+        self.assertFalse(response.json()["verified"])
+        find_profiles.assert_called_once_with("lawn-care", "60540")
+
     def test_search_route_rejects_invalid_zip(self):
         response = self.client.post(
             "/api/searches",

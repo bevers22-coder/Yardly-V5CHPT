@@ -21,6 +21,10 @@ function App() {
     catch { return false; }
   });
   const [notice, setNotice] = useState(null);
+  const [matches, setMatches] = useState([]);
+  const [proForm, setProForm] = useState({ contact_name: "", business_name: "", email: "", service_id: "lawn-care", zip_code: "", description: "" });
+  const [proSubmitting, setProSubmitting] = useState(false);
+  const [proNotice, setProNotice] = useState(null);
 
   const selectedServiceDetails = useMemo(
     () => serviceOptions.find((service) => service.name === selectedService),
@@ -82,10 +86,11 @@ function App() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Yardly couldn't save your search.");
+      setMatches(Array.isArray(data.professionals) ? data.professionals : []);
       setNotice({
         type: "success",
         title: "Your search was saved",
-        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " request draft for " + cleanZip + (timeframe !== "flexible" ? " (" + timeframe.replaceAll("-", " ") + ")" : "") + ". Provider matching is still being built, so no professionals have been contacted.",
+        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " request draft for " + cleanZip + (timeframe !== "flexible" ? " (" + timeframe.replaceAll("-", " ") + ")" : "") + ". " + (data.professionals?.length ? data.professionals.length + " early-access profile(s) matched; these businesses are not verified and have not been contacted." : "No early-access profiles match this exact ZIP and service yet."),
       });
     } catch (error) {
       setNotice({
@@ -95,6 +100,27 @@ function App() {
       });
     } finally {
       setIsSearching(false);
+    }
+  }
+
+  async function handleProfessionalSubmit(event) {
+    event.preventDefault();
+    setProSubmitting(true);
+    setProNotice(null);
+    try {
+      const response = await fetch("/api/professionals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(proForm),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Yardly couldn't save your profile.");
+      setProNotice({ type: "success", message: data.message });
+      setProForm({ contact_name: "", business_name: "", email: "", service_id: "lawn-care", zip_code: "", description: "" });
+    } catch (error) {
+      setProNotice({ type: "error", message: error.message || "Please try again." });
+    } finally {
+      setProSubmitting(false);
     }
   }
 
@@ -216,8 +242,28 @@ function App() {
 
         <section className="pro-banner" id="pros">
           <div className="pro-copy"><div className="eyebrow">FOR THE PEOPLE WHO GET IT DONE</div><h2>Great work deserves<br /><em>to get noticed.</em></h2><p>Yardly is being built to help independent yard-care professionals meet more customers and grow their business.</p><div className="pro-benefits"><span><b>✓</b> Showcase your services</span><span><b>✓</b> Reach nearby homeowners</span><span><b>✓</b> Grow at your own pace</span></div></div>
-          <button onClick={() => showComingSoon("Professional sign-up")}>I’m a yard pro <span>↗</span></button><div className="banner-leaf">✳</div>
+          <div className="pro-signup-panel">
+            <h3>Join the early-access directory</h3>
+            <p>Create a preview listing for the service and ZIP code you work in. Your email stays private; your business name, service area and description appear in matching previews.</p>
+            <form className="pro-signup-form" onSubmit={handleProfessionalSubmit}>
+              <label>Your name<input required minLength={2} maxLength={80} value={proForm.contact_name} onChange={(e) => setProForm({...proForm, contact_name:e.target.value})} /></label>
+              <label>Business name<input required minLength={2} maxLength={100} value={proForm.business_name} onChange={(e) => setProForm({...proForm, business_name:e.target.value})} /></label>
+              <label>Email (kept private)<input required type="email" value={proForm.email} onChange={(e) => setProForm({...proForm, email:e.target.value})} /></label>
+              <label>Service<select value={proForm.service_id} onChange={(e) => setProForm({...proForm, service_id:e.target.value})}>{serviceOptions.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}</select></label>
+              <label>ZIP code<input required inputMode="numeric" pattern="[0-9]{5}" maxLength={5} value={proForm.zip_code} onChange={(e) => setProForm({...proForm, zip_code:e.target.value.replace(/[^0-9]/g,"").slice(0,5)})} /></label>
+              <label className="pro-description-field">Short description<textarea maxLength={500} value={proForm.description} onChange={(e) => setProForm({...proForm, description:e.target.value})} placeholder="What services do you offer?" /></label>
+              <button type="submit" disabled={proSubmitting}>{proSubmitting ? "Saving profile..." : "Create preview profile"} <span>↗</span></button>
+            </form>
+            {proNotice && <p className={"pro-form-notice " + proNotice.type} role="status">{proNotice.message}</p>}
+            <small>Preview profiles are not verified. Do not submit sensitive personal information.</small>
+          </div><div className="banner-leaf">✳</div>
         </section>
+
+        {matches.length > 0 && <section className="matches-section" aria-live="polite">
+          <div className="eyebrow">EARLY-ACCESS DIRECTORY</div><h2>Profiles in your area</h2>
+          <p className="matches-disclaimer">Preview listings only. These businesses have not been screened or verified, and Yardly has not contacted them.</p>
+          <div className="matches-grid">{matches.map((profile) => <article className="match-card" key={profile.id}><span className="match-service">LOCAL PROFILE</span><h3>{profile.business_name}</h3><p>{profile.description || "Professional service listing"}</p><small>{profile.zip_code} · Exact ZIP match</small></article>)}</div>
+        </section>}
 
         <section className="faq-section" aria-labelledby="faq-title">
           <div><div className="eyebrow">GOOD TO KNOW</div><h2 id="faq-title">A few things<br /><em>before you start.</em></h2></div>

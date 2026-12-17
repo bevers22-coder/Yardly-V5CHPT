@@ -77,3 +77,22 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 @media(max-width:1050px){.why-section,.faq-section{padding-left:30px;padding-right:30px;gap:40px}}
 @media(max-width:760px){.why-section{display:block;padding:78px 21px}.why-heading h2,.faq-section h2{font-size:38px}.why-heading>p{max-width:440px}.why-grid{grid-template-columns:1fr;gap:10px;margin-top:30px}.why-card{min-height:0;padding:19px}.why-icon{margin-bottom:14px}.faq-section{display:block;padding:0 21px 78px}.faq-list{margin-top:28px}.pro-benefits{gap:9px 15px}.search-disclaimer{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.skip-link{transition:none!important}}
+
+
+/* Optional homeowner request details */
+.request-details{max-width:495px;margin-top:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden}
+.request-details summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;list-style:none;color:var(--deep);font-size:11px;font-weight:700}
+.request-details summary::-webkit-details-marker{display:none}
+.request-details summary:after{content:"+";font-size:17px;color:#78965a}
+.request-details[open] summary:after{content:"−"}
+.request-details summary span{margin-left:auto;color:#89968b;font-size:9px;font-weight:500}
+.request-details-fields{padding:0 14px 14px;display:grid;gap:8px}
+.request-details-fields>label,.request-details-bottom label{font-size:10px;font-weight:700;color:var(--muted)}
+.request-details-fields textarea{width:100%;min-height:76px;resize:vertical;border:1px solid var(--line);border-radius:7px;padding:10px;background:var(--paper);color:var(--ink);font:11px/1.6 'DM Sans',sans-serif}
+.request-details-fields textarea:focus,.request-details-bottom select:focus{outline:2px solid #9bb879;outline-offset:1px}
+.request-details-bottom{display:flex;align-items:center;gap:10px}
+.request-details-bottom select{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:7px;background:var(--surface);color:var(--ink);font:10px 'DM Sans',sans-serif}
+.request-details-bottom>span{font-size:9px;color:#98a398;white-space:nowrap}
+.dark-theme .request-details summary{color:#e5eee0}
+.dark-theme .request-details-fields textarea,.dark-theme .request-details-bottom select{background:#1c2b22;border-color:#405442;color:#e5eee0}
+@media(max-width:520px){.request-details summary{flex-wrap:wrap}.request-details summary span{margin-left:0}.request-details-bottom{flex-wrap:wrap}.request-details-bottom select{margin-left:0}}

@@ -50,6 +50,14 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
             )
             """
         )
+        # Additive migration keeps existing local preview databases compatible.
+        search_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(searches)").fetchall()
+        }
+        if "project_details" not in search_columns:
+            connection.execute("ALTER TABLE searches ADD COLUMN project_details TEXT NOT NULL DEFAULT ''")
+        if "timeframe" not in search_columns:
+            connection.execute("ALTER TABLE searches ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'flexible'")
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_searches_zip_created ON searches(zip_code, created_at)"
         )
@@ -88,13 +96,15 @@ def save_search(
     zip_code: str,
     created_at: str,
     database_path: Path = DATABASE_PATH,
+    project_details: str = "",
+    timeframe: str = "flexible",
 ) -> None:
     initialize_database(database_path)
     with connect(database_path) as connection:
         connection.execute(
             """
-            INSERT INTO searches (id, service_id, zip_code, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO searches (id, service_id, zip_code, created_at, project_details, timeframe)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (search_id, service_id, zip_code, created_at),
+            (search_id, service_id, zip_code, created_at, project_details, timeframe),
         )

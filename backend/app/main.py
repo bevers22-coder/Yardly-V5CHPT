@@ -47,6 +47,8 @@ initialize_database()
 class SearchCreate(BaseModel):
     service_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$")
     zip_code: str = Field(pattern=r"^\d{5}$")
+    project_details: str = Field(default="", max_length=500)
+    timeframe: str = Field(default="flexible", pattern=r"^(flexible|this-week|next-week|this-month|planning-ahead)$")
 
 
 @app.get("/")
@@ -99,7 +101,14 @@ def create_search(search: SearchCreate):
 
     search_id = str(uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
-    save_search(search_id, search.service_id, search.zip_code, created_at, search.project_details.strip(), search.timeframe)
+    save_search(
+        search_id,
+        search.service_id,
+        search.zip_code,
+        created_at,
+        project_details=search.project_details.strip(),
+        timeframe=search.timeframe,
+    )
 
     return {
         "id": search_id,

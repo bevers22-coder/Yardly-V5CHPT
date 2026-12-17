@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import os
+import re
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.database import check_database, initialize_database, list_services, save_search
+from app.database import check_database, create_professional, find_professionals, initialize_database, list_services, save_search
 
 APP_VERSION = "0.3.0"
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "dist"
@@ -49,6 +50,15 @@ class SearchCreate(BaseModel):
     zip_code: str = Field(pattern=r"^\d{5}$")
     project_details: str = Field(default="", max_length=500)
     timeframe: str = Field(default="flexible", pattern=r"^(flexible|this-week|next-week|this-month|planning-ahead)$")
+
+
+class ProfessionalCreate(BaseModel):
+    contact_name: str = Field(min_length=2, max_length=80)
+    business_name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=6, max_length=254, pattern=r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    service_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$")
+    zip_code: str = Field(pattern=r"^\\d{5}$")
+    description: str = Field(default="", max_length=500)
 
 
 @app.get("/")
@@ -118,7 +128,47 @@ def create_search(search: SearchCreate):
         "project_details": search.project_details.strip(),
         "timeframe": search.timeframe,
         "created_at": created_at,
-        "message": "Your search was saved. Provider matching is not available yet, and no professionals have been contacted.",
+        "professionals": find_professionals(search.service_id, search.zip_code),
+        "message": "Your request draft was saved. Matching profiles are early-access previews and are not verified. No professionals have been contacted.",
+    }
+
+
+@app.post("/api/professionals", status_code=201)
+def register_professional(profile: ProfessionalCreate):
+    service = next((item for item in list_services() if item["id"] == profile.service_id), None)
+    if service is None:
+        raise HTTPException(status_code=404, detail="That Yardly service was not found.")
+    profile_id = str(uuid4())
+    created_at = datetime.now(timezone.utc).isoformat()
+    try:
+        create_professional(
+            profile_id, profile.contact_name.strip(), profile.business_name.strip(),
+            profile.email.strip(), profile.service_id, profile.zip_code,
+            profile.description.strip(), created_at,
+        )
+    except Exception as error:
+        if "UNIQUE constraint failed" in str(error):
+            raise HTTPException(status_code=409, detail="That email already has a profile for this service and ZIP code.") from error
+        raise
+    return {
+        "id": profile_id, "status": "published_preview",
+        "business_name": profile.business_name.strip(), "service": service["name"],
+        "zip_code": profile.zip_code,
+        "message": "Your preview profile is now visible for this service and ZIP code. Yardly has not verified this business.",
+    }
+
+
+@app.get("/api/professionals")
+def get_professionals(zip_code: str, service_id: str):
+    if not re.fullmatch(r"\\d{5}", zip_code):
+        raise HTTPException(status_code=422, detail="Enter a valid five-digit ZIP code.")
+    service = next((item for item in list_services() if item["id"] == service_id), None)
+    if service is None:
+        raise HTTPException(status_code=404, detail="That Yardly service was not found.")
+    return {
+        "professionals": find_professionals(service_id, zip_code),
+        "service": service["name"], "zip_code": zip_code, "verified": False,
+        "message": "These are early-access preview profiles, not screened or verified providers.",
     }
 
 

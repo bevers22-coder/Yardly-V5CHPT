@@ -2,9 +2,10 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.main import SearchCreate, create_search, get_services
+from app.main import SearchCreate, app, create_search, get_services
 
 
 class ApiTests(unittest.TestCase):
@@ -44,6 +45,45 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(result["service"], "Lawn care")
         self.assertEqual(result["zip_code"], "60540")
         save_search_mock.assert_called_once()
+
+    def test_http_service_catalog_returns_json(self):
+        with patch(
+            "app.main.list_services",
+            return_value=[{"id": "lawn-care", "name": "Lawn care"}],
+        ):
+            response = TestClient(app).get("/api/services")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"services": [{"id": "lawn-care", "name": "Lawn care"}]},
+        )
+
+    def test_http_search_validates_and_saves_request(self):
+        with (
+            patch(
+                "app.main.list_services",
+                return_value=[{"id": "lawn-care", "name": "Lawn care"}],
+            ),
+            patch("app.main.save_search") as save_search_mock,
+        ):
+            response = TestClient(app).post(
+                "/api/searches",
+                json={"service_id": "lawn-care", "zip_code": "60540"},
+            )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["status"], "saved")
+        self.assertEqual(response.json()["zip_code"], "60540")
+        save_search_mock.assert_called_once()
+
+    def test_http_search_rejects_invalid_zip(self):
+        response = TestClient(app).post(
+            "/api/searches",
+            json={"service_id": "lawn-care", "zip_code": "1234"},
+        )
+
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":

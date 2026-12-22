@@ -141,8 +141,8 @@ function App() {
               <button type="submit" disabled={isSearching}>{isSearching ? "Saving..." : "Get started"} <span>→</span></button>
             </form>
             {selectedServiceDetails && <div className="selected-service-note"><span>Selected service</span><strong>{selectedServiceDetails.name}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
-            {notice && <div className={"search-feedback " + notice.type} role="status" aria-live="polite"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
-            <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly marketplace connected." : apiStatus === "offline" ? "Search preview available · API connection needed to save." : "Connecting to Yardly..."}</span></div>
+            {notice && <div className={"search-feedback " + notice.type} role={notice.type === "error" ? "alert" : "status"} aria-live="polite"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
+            <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly API connected · search saving is available." : apiStatus === "offline" ? "Search preview available · API connection needed to save." : "Connecting to Yardly..."}</span></div>
             <p className="search-disclaimer">No booking or provider contact happens when you submit this early-access search.</p>
           </div>
 

@@ -57,6 +57,8 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 - `GET /api/health` — confirms that the API is running.
 - `GET /api/services` — returns the active service catalogue.
 - `POST /api/searches` — validates and saves a service + five-digit ZIP-code search to SQLite.
+- `POST /api/provider-applications` — accepts a professional's business/contact details and selected services as a private, pending-review application.
+- `GET /api/providers?service_id=lawn-care&zip_code=60540` — returns approved professionals matching the exact service and ZIP code; pending applications are never included.
 
 Example request:
 
@@ -67,7 +69,7 @@ Example request:
 }
 ```
 
-A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider discovery, accounts, job workflows, messaging, and payments are not implemented yet.
+A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider applications and an approved-provider directory foundation are implemented. Applications are not public listings until reviewed and approved. Secure professional/homeowner accounts, self-service profile management, job workflows, messaging, and payments are not implemented yet.
 
 ## Run backend tests
 
@@ -80,8 +82,8 @@ python -m unittest discover -s tests -v
 ## Product roadmap
 
 1. Establish the API, service catalogue, and persistent database.
-2. Build homeowner and professional accounts with secure authentication.
-3. Build professional profiles, service areas, and provider discovery.
+2. Add secure homeowner and professional accounts, application moderation, spam protection, and privacy controls.
+3. Build self-service professional profiles and expand service areas beyond the initial ZIP code.
 4. Build job posting, quotes/applications, hiring, and scheduling.
 5. Add messaging, notifications, reviews, and trust/safety workflows.
 6. Integrate payments and the marketplace commission workflow.
@@ -106,7 +108,7 @@ Then open `http://localhost:8000`. The API documentation is at `http://localhost
 
 Stop the app with `Ctrl+C`. The named Docker volume `yardly_data` keeps the SQLite database when the container is recreated. To intentionally erase this local test data, run `docker compose down --volumes`.
 
-For a hosted deployment, use a platform that supports Docker containers and persistent storage. Keep the `/data` mount persistent; otherwise SQLite data may disappear when a host replaces the container. SQLite is suitable for this early single-instance preview, not the final national marketplace. Before real customers, move to managed PostgreSQL, add authentication and operational monitoring, and review privacy/security requirements.
+For a hosted deployment, use a platform that supports Docker containers and persistent storage. Keep the `/data` mount persistent; otherwise SQLite data may disappear when a host replaces the container. SQLite is suitable for this early single-instance preview, not the final national marketplace. Before accepting real customers or public provider applications at scale, move to managed PostgreSQL, add authentication and role-based application moderation, rate limiting/CAPTCHA, privacy controls and a published privacy policy, and operational monitoring. The current application form is an early-access intake flow, not a secure professional account.
 
 ## About Streamlit hosting
 

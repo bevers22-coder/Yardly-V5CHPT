@@ -264,7 +264,7 @@ def list_pending_provider_applications(
                 GROUP_CONCAT(DISTINCT pa.zip_code) AS service_area_zip_codes,
                 p.created_at,
                 p.contact_consent_at,
-                GROUP_CONCAT(s.name, ', ') AS services
+                GROUP_CONCAT(DISTINCT s.name) AS services
             FROM providers AS p
             LEFT JOIN provider_services AS ps ON ps.provider_id = p.id
             LEFT JOIN services AS s ON s.id = ps.service_id

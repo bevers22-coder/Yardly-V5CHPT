@@ -26,7 +26,7 @@ class ApiTests(unittest.TestCase):
             origins,
             ["http://localhost:5173", "http://127.0.0.1:5173"],
         )
-        self.assertEqual(origin_regex, r"https://.*\\.app\\.github\\.dev")
+        self.assertEqual(origin_regex, r"https://.*\.app\.github\.dev")
 
     def test_app_registers_cors_middleware(self):
         cors = next(
@@ -35,6 +35,7 @@ class ApiTests(unittest.TestCase):
             if middleware.cls is CORSMiddleware
         )
         self.assertTrue(cors.kwargs["allow_credentials"])
+
     def test_service_catalog_returns_available_services(self):
         with patch(
             "app.main.list_services",

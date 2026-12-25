@@ -196,7 +196,7 @@ function App() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + portalToken.trim() },
         body: JSON.stringify({
           ...portalForm,
-          additional_zip_codes: portalForm.additional_zip_codes.split(/[\\s,;]+/).filter(Boolean),
+          additional_zip_codes: portalForm.additional_zip_codes.split(/[\s,;]+/).filter(Boolean),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -402,7 +402,7 @@ function App() {
               <label>Business introduction<textarea maxLength={500} rows={3} value={portalForm.description} onChange={(event) => setPortalForm({ ...portalForm, description: event.target.value })} /></label>
               <div className="portal-edit-grid">
                 <label>Primary ZIP<input required inputMode="numeric" maxLength={5} pattern="[0-9]{5}" value={portalForm.primary_zip_code} onChange={(event) => setPortalForm({ ...portalForm, primary_zip_code: event.target.value.replace(/[^0-9]/g, "").slice(0, 5) })} /></label>
-                <label>Additional ZIP codes<input value={portalForm.additional_zip_codes} onChange={(event) => setPortalForm({ ...portalForm, additional_zip_codes: event.target.value.replace(/[^0-9,;\\s]/g, "") })} placeholder="60564, 60565" /></label>
+                <label>Additional ZIP codes<input value={portalForm.additional_zip_codes} onChange={(event) => setPortalForm({ ...portalForm, additional_zip_codes: event.target.value.replace(/[^0-9,;\s]/g, "") })} placeholder="60564, 60565" /></label>
               </div>
               <label>Services offered</label>
               <div className="portal-service-options">{serviceOptions.map((service) => <label key={service.id}><input type="checkbox" checked={portalForm.service_ids.includes(service.id)} onChange={(event) => setPortalForm({ ...portalForm, service_ids: event.target.checked ? [...portalForm.service_ids, service.id] : portalForm.service_ids.filter((id) => id !== service.id) })} />{service.name}</label>)}</div>

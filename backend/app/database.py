@@ -233,3 +233,54 @@ def list_providers(
             (service_id, zip_code),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def list_pending_provider_applications(
+    database_path: Path = DATABASE_PATH,
+) -> list[dict[str, Any]]:
+    """Return private application details for trusted, local staff review only."""
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                p.id,
+                p.business_name,
+                p.contact_name,
+                p.email,
+                p.phone,
+                p.description,
+                p.primary_zip_code,
+                p.created_at,
+                p.contact_consent_at,
+                GROUP_CONCAT(s.name, ', ') AS services
+            FROM providers AS p
+            LEFT JOIN provider_services AS ps ON ps.provider_id = p.id
+            LEFT JOIN services AS s ON s.id = ps.service_id
+            WHERE p.status = 'pending'
+            GROUP BY p.id
+            ORDER BY p.created_at ASC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def review_provider_application(
+    provider_id: str,
+    decision: str,
+    database_path: Path = DATABASE_PATH,
+) -> bool:
+    """Approve or reject one pending application; never overwrite a prior decision."""
+    if decision not in {"approved", "rejected"}:
+        raise ValueError("Decision must be 'approved' or 'rejected'.")
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE providers
+            SET status = ?
+            WHERE id = ? AND status = 'pending'
+            """,
+            (decision, provider_id),
+        )
+    return cursor.rowcount == 1

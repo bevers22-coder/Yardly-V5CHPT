@@ -2,13 +2,39 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.main import SearchCreate, app, create_search, get_services
+from app.main import SearchCreate, app, cors_configuration, create_search, get_services
 
 
 class ApiTests(unittest.TestCase):
+    def test_explicit_cors_origins_disable_development_wildcard(self):
+        origins, origin_regex = cors_configuration(
+            "https://yardly.example, https://admin.yardly.example"
+        )
+        self.assertEqual(
+            origins,
+            ["https://yardly.example", "https://admin.yardly.example"],
+        )
+        self.assertIsNone(origin_regex)
+
+    def test_default_cors_allows_local_frontend_and_codespaces(self):
+        origins, origin_regex = cors_configuration("")
+        self.assertEqual(
+            origins,
+            ["http://localhost:5173", "http://127.0.0.1:5173"],
+        )
+        self.assertEqual(origin_regex, r"https://.*\\.app\\.github\\.dev")
+
+    def test_app_registers_cors_middleware(self):
+        cors = next(
+            middleware
+            for middleware in app.user_middleware
+            if middleware.cls is CORSMiddleware
+        )
+        self.assertTrue(cors.kwargs["allow_credentials"])
     def test_service_catalog_returns_available_services(self):
         with patch(
             "app.main.list_services",

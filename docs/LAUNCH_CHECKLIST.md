@@ -48,7 +48,7 @@ Stop with `Ctrl+C`. Re-run `docker compose up` and check the health endpoint aga
 - [ ] Restart/redeploy the service and verify the database still reports healthy.
 - [ ] Review hosting logs for startup errors and failed requests.
 - [ ] For a controlled test only, submit a professional application with explicit contact consent and verify it is stored as pending review.
-- [ ] Confirm pending applications do not appear in `GET /api/providers`; do not manually approve unverified businesses for a public directory.
+- [ ] Confirm pending applications do not appear in `GET /api/providers`; use the trusted CLI in [docs/PROVIDER_REVIEW.md](PROVIDER_REVIEW.md) for controlled review only.
 
 ## Current product limitations
 

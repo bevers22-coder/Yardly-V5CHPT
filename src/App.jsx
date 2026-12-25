@@ -239,6 +239,7 @@ function App() {
                       <p>{selectedProviderProfile.description || "This professional has not added a business introduction yet."}</p>
                       <div className="profile-service-list">{selectedProviderProfile.services.map((service) => <span key={service}>{service}</span>)}</div>
                       <small>Serving ZIP codes: {selectedProviderProfile.service_area_zip_codes.join(", ")}</small>
+                      <div className="profile-availability"><strong>{selectedProviderProfile.accepting_new_work ? "Currently accepting new work" : "Not accepting new work right now"}</strong>{selectedProviderProfile.availability_note && <span>{selectedProviderProfile.availability_note}</span>}</div>
                     </div>
                   )}
                 </article>

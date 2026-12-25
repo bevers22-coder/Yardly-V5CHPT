@@ -1,0 +1,49 @@
+"""Trusted local CLI for reviewing Yardly professional applications.
+
+Run from backend/: python -m scripts.manage_providers list
+"""
+import argparse
+
+from app.database import (
+    initialize_database,
+    list_pending_provider_applications,
+    review_provider_application,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Review pending Yardly provider applications.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list", help="List pending applications and private contact details.")
+    for decision in ("approve", "reject"):
+        command = commands.add_parser(decision, help=f"{decision.title()} one pending application.")
+        command.add_argument("provider_id", help="Application ID shown by the list command.")
+    args = parser.parse_args()
+
+    initialize_database()
+    if args.command == "list":
+        applications = list_pending_provider_applications()
+        if not applications:
+            print("No pending provider applications.")
+            return 0
+        for item in applications:
+            print("-" * 72)
+            for field in (
+                "id", "business_name", "contact_name", "email", "phone",
+                "primary_zip_code", "services", "description", "created_at",
+                "contact_consent_at",
+            ):
+                print(f"{field}: {item.get(field) or '-'}")
+        return 0
+
+    decision = "approved" if args.command == "approve" else "rejected"
+    changed = review_provider_application(args.provider_id, decision)
+    if not changed:
+        print("No pending application was changed. Check the ID and current status.")
+        return 1
+    print(f"Application {args.provider_id} marked {decision}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

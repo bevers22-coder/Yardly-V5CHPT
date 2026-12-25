@@ -116,3 +116,8 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 .dark-theme .provider-form-notice.success{color:#c5dfa9}
 .dark-theme .provider-form-notice.error{color:#f0b9a5}
 @media(max-width:760px){.pro-banner{grid-template-columns:1fr;gap:24px}.provider-form-grid{grid-template-columns:1fr}.provider-service-options>div{grid-template-columns:1fr 1fr}.provider-form{padding:17px}.provider-results-heading{align-items:flex-start;flex-direction:column;gap:3px}}
+
+
+.provider-form .provider-consent{display:grid;grid-template-columns:16px 1fr;align-items:start;gap:9px;font-size:9px;line-height:1.6;font-weight:500;color:#687969}
+.provider-form .provider-consent input{margin:2px 0 0;accent-color:#557449;width:14px;height:14px}
+.dark-theme .provider-form .provider-consent{color:#c2d0c0}

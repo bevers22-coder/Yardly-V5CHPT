@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.database import (
     check_database,
+    initialize_database,
     list_providers,
     list_services,
     save_provider_application,
@@ -43,6 +44,32 @@ class DatabaseTests(unittest.TestCase):
 
             services = list_services(database_path)
             self.assertNotIn("snow-removal", {service["id"] for service in services})
+
+    def test_existing_provider_table_gets_contact_consent_migration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-legacy.sqlite3"
+            with sqlite3.connect(database_path) as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE providers (
+                        id TEXT PRIMARY KEY,
+                        business_name TEXT NOT NULL,
+                        contact_name TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        description TEXT NOT NULL DEFAULT '',
+                        primary_zip_code TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+            initialize_database(database_path)
+            with sqlite3.connect(database_path) as connection:
+                columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(providers)")
+                }
+            self.assertIn("contact_consent_at", columns)
 
     def test_pending_provider_is_not_publicly_discoverable(self):
         with tempfile.TemporaryDirectory() as directory:

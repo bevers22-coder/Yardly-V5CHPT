@@ -81,6 +81,7 @@ class ProviderApplicationCreate(BaseModel):
     description: str = Field(default="", max_length=500)
     zip_code: str = Field(pattern=r"^\d{5}$")
     service_ids: list[str] = Field(min_length=1, max_length=4)
+    service_area_zip_codes: list[str] = Field(default_factory=list, max_length=9)
     contact_consent: bool
 
 
@@ -152,6 +153,16 @@ def create_provider_application(application: ProviderApplicationCreate):
     if not application.contact_consent:
         raise HTTPException(status_code=422, detail="Please confirm the contact and data-use notice.")
     service_ids = list(dict.fromkeys(application.service_ids))
+    service_area_zips = application.service_area_zip_codes
+    all_service_zips = [application.zip_code, *service_area_zips]
+    if (
+        len(set(all_service_zips)) != len(all_service_zips)
+        or any(not zip_code.isdigit() or len(zip_code) != 5 for zip_code in service_area_zips)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Use unique five-digit ZIP codes. Do not repeat your primary ZIP code.",
+        )
     if len(service_ids) != len(application.service_ids):
         raise HTTPException(status_code=422, detail="Choose each service only once.")
 
@@ -172,6 +183,7 @@ def create_provider_application(application: ProviderApplicationCreate):
             application.zip_code,
             service_ids,
             created_at,
+            service_area_zip_codes=service_area_zips,
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

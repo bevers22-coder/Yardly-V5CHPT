@@ -24,7 +24,7 @@ function App() {
   const [providerSearchService, setProviderSearchService] = useState("");
   const [providerForm, setProviderForm] = useState({
     business_name: "", contact_name: "", email: "", phone: "",
-    description: "", zip_code: "", service_ids: [],
+    description: "", zip_code: "", service_ids: [], contact_consent: false,
   });
   const [providerSubmitting, setProviderSubmitting] = useState(false);
   const [providerNotice, setProviderNotice] = useState(null);
@@ -140,7 +140,7 @@ function App() {
       setProviderNotice({ type: "success", message: "Application received. Your details are private while the Yardly team reviews your application. Your profile will not appear in homeowner searches until approved." });
       setProviderForm({
         business_name: "", contact_name: "", email: "", phone: "",
-        description: "", zip_code: "", service_ids: [],
+        description: "", zip_code: "", service_ids: [], contact_consent: false,
       });
     } catch (error) {
       setProviderNotice({ type: "error", message: error.message || "Please try again when the Yardly API is available." });
@@ -275,6 +275,7 @@ function App() {
               <div>{serviceOptions.map((service) => <label key={service.id}><input type="checkbox" checked={providerForm.service_ids.includes(service.id)} onChange={(event) => setProviderForm({ ...providerForm, service_ids: event.target.checked ? [...providerForm.service_ids, service.id] : providerForm.service_ids.filter((id) => id !== service.id) })} />{service.name}</label>)}</div>
             </fieldset>
             {providerNotice && <p className={"provider-form-notice " + providerNotice.type} role={providerNotice.type === "error" ? "alert" : "status"}>{providerNotice.message}</p>}
+            <label className="provider-consent"><input type="checkbox" required checked={providerForm.contact_consent} onChange={(event) => setProviderForm({ ...providerForm, contact_consent: event.target.checked })} />I agree Yardly may contact me about this application and understand my contact details are stored privately for review.</label>
             <button type="submit" disabled={providerSubmitting}>{providerSubmitting ? "Submitting..." : "Submit application"} <span>↗</span></button>
             <small className="provider-privacy-note">Your contact details are used for application review and are not shown in public provider search. This early-access form is not yet a professional account.</small>
           </form><div className="banner-leaf">✳</div>

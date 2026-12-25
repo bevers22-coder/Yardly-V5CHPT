@@ -30,7 +30,7 @@ def main() -> int:
             print("-" * 72)
             for field in (
                 "id", "business_name", "contact_name", "email", "phone",
-                "primary_zip_code", "services", "description", "created_at",
+                "primary_zip_code", "service_area_zip_codes", "services", "description", "created_at",
                 "contact_consent_at",
             ):
                 print(f"{field}: {item.get(field) or '-'}")

@@ -90,6 +90,78 @@ class DatabaseTests(unittest.TestCase):
             )
             self.assertEqual(list_providers("lawn-care", "60540", database_path), [])
 
+    def test_provider_matches_any_approved_service_area_zip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-multi-area",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "Serving nearby communities.",
+                "60540",
+                ["lawn-care"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+                service_area_zip_codes=["60564", "60565"],
+            )
+            with sqlite3.connect(database_path) as connection:
+                connection.execute(
+                    "UPDATE providers SET status = 'approved' WHERE id = ?",
+                    ("provider-multi-area",),
+                )
+            self.assertEqual(len(list_providers("lawn-care", "60540", database_path)), 1)
+            self.assertEqual(len(list_providers("lawn-care", "60564", database_path)), 1)
+            self.assertEqual(len(list_providers("lawn-care", "60565", database_path)), 1)
+            self.assertEqual(list_providers("lawn-care", "60566", database_path), [])
+
+    def test_pending_application_lists_all_service_area_zips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-pending-areas",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "",
+                "60540",
+                ["lawn-care"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+                service_area_zip_codes=["60564", "60565"],
+            )
+            pending = list_pending_provider_applications(database_path)
+            self.assertEqual(
+                set(pending[0]["service_area_zip_codes"].split(",")),
+                {"60540", "60564", "60565"},
+            )
+
+    def test_database_rejects_duplicate_service_area_zips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            with self.assertRaises(ValueError):
+                save_provider_application(
+                    "provider-duplicate-areas",
+                    "Green Lawn Co",
+                    "Alex Green",
+                    "alex@example.com",
+                    "555-555-0100",
+                    "",
+                    "60540",
+                    ["lawn-care"],
+                    "2026-12-24T12:00:00+00:00",
+                    database_path,
+                    service_area_zip_codes=["60540"],
+                )
+            with sqlite3.connect(database_path) as connection:
+                count = connection.execute(
+                    "SELECT COUNT(*) FROM providers WHERE id = ?",
+                    ("provider-duplicate-areas",),
+                ).fetchone()[0]
+            self.assertEqual(count, 0)
+
     def test_staff_review_can_approve_a_pending_provider_once(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "yardly-test.sqlite3"

@@ -62,10 +62,19 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
                 primary_zip_code TEXT NOT NULL CHECK(length(primary_zip_code) = 5),
                 status TEXT NOT NULL DEFAULT 'pending'
                     CHECK(status IN ('pending', 'approved', 'rejected')),
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                contact_consent_at TEXT NOT NULL DEFAULT ''
             )
             """
         )
+        provider_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(providers)").fetchall()
+        }
+        if "contact_consent_at" not in provider_columns:
+            connection.execute(
+                "ALTER TABLE providers ADD COLUMN contact_consent_at TEXT NOT NULL DEFAULT ''"
+            )
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS provider_services (
@@ -169,8 +178,8 @@ def save_provider_application(
             """
             INSERT INTO providers (
                 id, business_name, contact_name, email, phone, description,
-                primary_zip_code, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                primary_zip_code, status, created_at, contact_consent_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
             """,
             (
                 provider_id,
@@ -180,6 +189,7 @@ def save_provider_application(
                 phone,
                 description,
                 primary_zip_code,
+                created_at,
                 created_at,
             ),
         )

@@ -61,6 +61,28 @@ class DatabaseTests(unittest.TestCase):
             )
             self.assertEqual(list_providers("lawn-care", "60540", database_path), [])
 
+    def test_provider_application_records_contact_consent_timestamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-consent",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "",
+                "60540",
+                ["lawn-care"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+            )
+            with sqlite3.connect(database_path) as connection:
+                row = connection.execute(
+                    "SELECT status, contact_consent_at FROM providers WHERE id = ?",
+                    ("provider-consent",),
+                ).fetchone()
+            self.assertEqual(row, ("pending", "2026-12-24T12:00:00+00:00"))
+
     def test_approved_provider_matches_only_selected_service_and_zip(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "yardly-test.sqlite3"

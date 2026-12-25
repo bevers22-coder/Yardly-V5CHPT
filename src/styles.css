@@ -146,3 +146,8 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 .dark-theme .public-provider-profile>strong{color:#e5eee0}
 .dark-theme .profile-service-list span{background:#31462f;color:#d3e4bf}
 .dark-theme .profile-link{color:#c5dfa9}
+
+.profile-availability{display:flex;flex-direction:column;gap:5px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.profile-availability strong{font-size:9px;color:var(--deep)}
+.profile-availability span{font-size:9px;line-height:1.6;color:var(--muted)}
+.dark-theme .profile-availability strong{color:#d5e5ce}

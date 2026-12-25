@@ -24,7 +24,7 @@ function App() {
   const [providerSearchService, setProviderSearchService] = useState("");
   const [providerForm, setProviderForm] = useState({
     business_name: "", contact_name: "", email: "", phone: "",
-    description: "", zip_code: "", service_ids: [], contact_consent: false,
+    description: "", zip_code: "", service_area_zips: "", service_ids: [], contact_consent: false,
   });
   const [providerSubmitting, setProviderSubmitting] = useState(false);
   const [providerNotice, setProviderNotice] = useState(null);
@@ -134,14 +134,17 @@ function App() {
       const response = await fetch("/api/provider-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(providerForm),
+        body: JSON.stringify((({ service_area_zips, ...details }) => ({
+          ...details,
+          service_area_zip_codes: service_area_zips.split(/[\\s,;]+/).filter(Boolean),
+        }))(providerForm)),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "We couldn't submit your application.");
       setProviderNotice({ type: "success", message: "Application received. Your details are private while the Yardly team reviews your application. Your profile will not appear in homeowner searches until approved." });
       setProviderForm({
         business_name: "", contact_name: "", email: "", phone: "",
-        description: "", zip_code: "", service_ids: [], contact_consent: false,
+        description: "", zip_code: "", service_area_zips: "", service_ids: [], contact_consent: false,
       });
     } catch (error) {
       setProviderNotice({ type: "error", message: error.message || "Please try again when the Yardly API is available." });
@@ -270,6 +273,8 @@ function App() {
               <label>Phone<input type="tel" required minLength={7} maxLength={25} autoComplete="tel" value={providerForm.phone} onChange={(event) => setProviderForm({ ...providerForm, phone: event.target.value })} /></label>
               <label>Primary ZIP code<input required inputMode="numeric" pattern="[0-9]{5}" maxLength={5} autoComplete="postal-code" value={providerForm.zip_code} onChange={(event) => setProviderForm({ ...providerForm, zip_code: event.target.value.replace(/[^0-9]/g, "").slice(0, 5) })} /></label>
             </div>
+            <label className="provider-description-label">Other ZIP codes you serve (optional)<input type="text" maxLength={89} value={providerForm.service_area_zips} onChange={(event) => setProviderForm({ ...providerForm, service_area_zips: event.target.value.replace(/[^0-9,;\\s]/g, "") })} placeholder="60564, 60565, 60563" aria-describedby="provider-area-help" /></label>
+            <small id="provider-area-help" className="provider-privacy-note">Enter up to 9 additional five-digit ZIP codes, separated by commas or spaces. Your primary ZIP is included automatically.</small>
             <label className="provider-description-label">What work do you do?<textarea maxLength={500} rows={3} value={providerForm.description} onChange={(event) => setProviderForm({ ...providerForm, description: event.target.value })} placeholder="A short introduction to your services and experience." /></label>
             <fieldset className="provider-service-options">
               <legend>Services you offer</legend>

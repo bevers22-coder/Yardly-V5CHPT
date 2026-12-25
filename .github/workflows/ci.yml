@@ -58,3 +58,4 @@ jobs:
           done
           test "$(docker inspect --format='{{.State.Health.Status}}' yardly-ci)" = "healthy"
           python scripts/smoke_test.py http://127.0.0.1:18000
+          docker exec yardly-ci python -m scripts.manage_providers list

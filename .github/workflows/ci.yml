@@ -33,9 +33,27 @@ jobs:
         run: python -m py_compile scripts/smoke_test.py
 
   container:
-    name: Docker image build
+    name: Docker build and runtime smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build Yardly container
         run: docker build -t yardly:ci .
+      - name: Run container on a platform-style PORT
+        run: |
+          set -eu
+          docker run -d --name yardly-ci -e PORT=18000 -p 18000:18000 yardly:ci
+          trap 'docker rm -f yardly-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            health="$(docker inspect --format='{{.State.Health.Status}}' yardly-ci)"
+            if [ "$health" = "healthy" ]; then
+              break
+            fi
+            if [ "$health" = "unhealthy" ]; then
+              docker logs yardly-ci
+              exit 1
+            fi
+            sleep 2
+          done
+          test "$(docker inspect --format='{{.State.Health.Status}}' yardly-ci)" = "healthy"
+          python scripts/smoke_test.py http://127.0.0.1:18000

@@ -71,12 +71,12 @@ class ProviderApplicationCreate(BaseModel):
     email: str = Field(
         min_length=6,
         max_length=254,
-        pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
     )
     phone: str = Field(
         min_length=7,
         max_length=25,
-        pattern=r"^\\+?[0-9][0-9()\\-\\s.]{5,23}$",
+        pattern=r"^\+?[0-9][0-9()\-\s.]{5,23}$",
     )
     description: str = Field(default="", max_length=500)
     zip_code: str = Field(pattern=r"^\\d{5}$")

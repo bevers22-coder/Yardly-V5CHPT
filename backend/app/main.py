@@ -79,7 +79,7 @@ class ProviderApplicationCreate(BaseModel):
         pattern=r"^\+?[0-9][0-9()\-\s.]{5,23}$",
     )
     description: str = Field(default="", max_length=500)
-    zip_code: str = Field(pattern=r"^\\d{5}$")
+    zip_code: str = Field(pattern=r"^\d{5}$")
     service_ids: list[str] = Field(min_length=1, max_length=4)
 
 
@@ -183,7 +183,7 @@ def create_provider_application(application: ProviderApplicationCreate):
 @app.get("/api/providers")
 def get_providers(
     service_id: str = Query(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$"),
-    zip_code: str = Query(pattern=r"^\\d{5}$"),
+    zip_code: str = Query(pattern=r"^\d{5}$"),
 ):
     """Find approved professionals covering the exact ZIP code and selected service."""
     return {"providers": list_providers(service_id, zip_code)}

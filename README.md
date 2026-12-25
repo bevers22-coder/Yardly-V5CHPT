@@ -124,7 +124,7 @@ Do not put secrets in frontend environment variables. Anything bundled into a Vi
 
 ## Preview launch checklist and smoke test
 
-See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for the hosting requirements, deployment checks, current limitations, and rollback notes.
+See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for hosting requirements and launch safeguards, and [docs/PROVIDER_REVIEW.md](docs/PROVIDER_REVIEW.md) for the trusted local application-review workflow.
 
 After starting the Docker container, run the read-only smoke test from the repository root:
 

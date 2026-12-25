@@ -283,6 +283,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json(), {"providers": expected})
         list_mock.assert_called_once_with("lawn-care", "60540")
 
+    def test_http_professional_profile_read_requires_access_token(self):
+        response = TestClient(app).get("/api/provider/profile")
+        self.assertEqual(response.status_code, 401)
+
+    def test_http_professional_profile_read_returns_authenticated_profile(self):
+        expected = {"id": "provider-1", "business_name": "Green Lawn Co"}
+        with patch("app.main.get_provider_id_for_access_token", return_value="provider-1"), patch(
+            "app.main.get_public_provider_profile", return_value=expected
+        ):
+            response = TestClient(app).get(
+                "/api/provider/profile",
+                headers={"Authorization": "Bearer private-token"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"provider": expected})
+
     def test_http_professional_profile_update_requires_access_token(self):
         payload = {
             "business_name": "Green Lawn Co",

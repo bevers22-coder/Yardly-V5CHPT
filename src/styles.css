@@ -86,7 +86,7 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 .provider-form>p{font-size:11px;line-height:1.7;color:#718071;margin:0}
 .provider-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .provider-form label,.provider-description-label{display:flex;flex-direction:column;gap:6px;color:#536654;font-size:10px;font-weight:700}
-.provider-form input:not([type=checkbox]),.provider-form textarea{width:100%;min-width:0;border:1px solid #dce4d6;border-radius:6px;background:#fff;color:#294a37;padding:10px;font:12px inherit;outline-offset:2px}
+.provider-form input:not([type=checkbox]),.provider-form textarea{width:100%;min-width:0;border:1px solid #dce4d6;border-radius:6px;background:#fff;color:#294a37;padding:10px;font:inherit;font-size:12px;outline-offset:2px}
 .provider-form textarea{resize:vertical;line-height:1.5}
 .provider-service-options{border:1px solid #dce4d6;border-radius:7px;padding:10px 12px;margin:0}
 .provider-service-options legend{padding:0 5px;color:#536654;font-size:10px;font-weight:700}

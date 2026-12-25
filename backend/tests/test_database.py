@@ -7,6 +7,10 @@ from app.database import (
     check_database,
     initialize_database,
     get_public_provider_profile,
+    get_provider_id_for_access_token,
+    issue_provider_access_token,
+    revoke_provider_access_tokens,
+    update_provider_profile,
     list_pending_provider_applications,
     list_providers,
     list_services,
@@ -146,6 +150,47 @@ class DatabaseTests(unittest.TestCase):
             self.assertNotIn("email", profile)
             self.assertNotIn("phone", profile)
             self.assertNotIn("contact_name", profile)
+
+    def test_provider_access_tokens_are_one_time_display_and_revocable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-token", "Green Lawn Co", "Alex Green", "alex@example.com",
+                "555-555-0100", "", "60540", ["lawn-care"],
+                "2026-12-24T12:00:00+00:00", database_path,
+            )
+            self.assertIsNone(issue_provider_access_token("provider-token", "now", database_path))
+            with sqlite3.connect(database_path) as connection:
+                connection.execute("UPDATE providers SET status='approved' WHERE id='provider-token'")
+            token = issue_provider_access_token("provider-token", "now", database_path)
+            self.assertTrue(token)
+            self.assertEqual(get_provider_id_for_access_token(token, database_path), "provider-token")
+            self.assertEqual(revoke_provider_access_tokens("provider-token", "later", database_path), 1)
+            self.assertIsNone(get_provider_id_for_access_token(token, database_path))
+
+    def test_provider_can_update_public_profile_services_and_availability(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-edit", "Green Lawn Co", "Alex Green", "alex@example.com",
+                "555-555-0100", "Old description", "60540", ["lawn-care"],
+                "2026-12-24T12:00:00+00:00", database_path,
+            )
+            with sqlite3.connect(database_path) as connection:
+                connection.execute("UPDATE providers SET status='approved' WHERE id='provider-edit'")
+            changed = update_provider_profile(
+                "provider-edit", "Green Lawn & Garden", "Updated intro", "60564",
+                ["60565"], ["landscaping", "yard-cleanup"], "Weekdays, 8 AM–5 PM", False,
+                database_path,
+            )
+            self.assertTrue(changed)
+            profile = get_public_provider_profile("provider-edit", database_path)
+            self.assertEqual(profile["business_name"], "Green Lawn & Garden")
+            self.assertEqual(profile["primary_zip_code"], "60564")
+            self.assertEqual(profile["service_area_zip_codes"], ["60564", "60565"])
+            self.assertEqual(profile["services"], ["Landscaping", "Yard cleanup"])
+            self.assertEqual(profile["availability_note"], "Weekdays, 8 AM–5 PM")
+            self.assertEqual(profile["accepting_new_work"], 0)
 
     def test_pending_application_lists_all_service_area_zips(self):
         with tempfile.TemporaryDirectory() as directory:

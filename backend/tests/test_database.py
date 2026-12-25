@@ -88,6 +88,29 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(list_providers("landscaping", "60540", database_path), [])
             self.assertEqual(list_providers("lawn-care", "60541", database_path), [])
 
+    def test_provider_application_rejects_unknown_service_without_saving(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            with self.assertRaises(ValueError):
+                save_provider_application(
+                    "provider-invalid",
+                    "Green Lawn Co",
+                    "Alex Green",
+                    "alex@example.com",
+                    "555-555-0100",
+                    "",
+                    "60540",
+                    ["not-a-service"],
+                    "2026-12-24T12:00:00+00:00",
+                    database_path,
+                )
+            with sqlite3.connect(database_path) as connection:
+                count = connection.execute(
+                    "SELECT COUNT(*) FROM providers WHERE id = ?",
+                    ("provider-invalid",),
+                ).fetchone()[0]
+            self.assertEqual(count, 0)
+
     def test_search_is_saved(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "yardly-test.sqlite3"

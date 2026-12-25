@@ -226,6 +226,21 @@ def get_provider_profile(provider_id: str):
     return {"provider": profile}
 
 
+@app.get("/api/provider/profile")
+def get_own_provider_profile(authorization: str | None = Header(default=None)):
+    """Return the authenticated professional's own public profile for editing."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="A valid professional access token is required.")
+    provider_id = get_provider_id_for_access_token(token)
+    if provider_id is None:
+        raise HTTPException(status_code=401, detail="That professional access token is invalid or revoked.")
+    profile = get_public_provider_profile(provider_id)
+    if profile is None:
+        raise HTTPException(status_code=403, detail="Only approved professionals can manage a public profile.")
+    return {"provider": profile}
+
+
 @app.patch("/api/provider/profile")
 def update_own_provider_profile(
     profile: ProviderProfileUpdate,

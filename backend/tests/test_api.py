@@ -6,7 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.main import SearchCreate, app, cors_configuration, create_search, get_services
+from app.main import (
+    ProviderApplicationCreate,
+    SearchCreate,
+    app,
+    cors_configuration,
+    create_search,
+    get_services,
+)
 
 
 class ApiTests(unittest.TestCase):
@@ -35,6 +42,17 @@ class ApiTests(unittest.TestCase):
             if middleware.cls is CORSMiddleware
         )
         self.assertTrue(cors.kwargs["allow_credentials"])
+
+    def test_provider_application_requires_contact_details_and_a_service(self):
+        with self.assertRaises(ValidationError):
+            ProviderApplicationCreate(
+                business_name="Green Lawn",
+                contact_name="Alex Green",
+                email="alex@example.com",
+                phone="555-555-0100",
+                zip_code="60540",
+                service_ids=[],
+            )
 
     def test_service_catalog_returns_available_services(self):
         with patch(
@@ -133,6 +151,44 @@ class ApiTests(unittest.TestCase):
             json={"service_id": "lawn-care", "zip_code": "1234"},
         )
 
+        self.assertEqual(response.status_code, 422)
+
+    def test_http_provider_application_is_accepted_for_review(self):
+        with patch("app.main.save_provider_application") as save_mock:
+            response = TestClient(app).post(
+                "/api/provider-applications",
+                json={
+                    "business_name": "Green Lawn Co",
+                    "contact_name": "Alex Green",
+                    "email": "ALEX@example.com",
+                    "phone": "555-555-0100",
+                    "description": "Lawn mowing and edging.",
+                    "zip_code": "60540",
+                    "service_ids": ["lawn-care"],
+                },
+            )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["status"], "pending_review")
+        self.assertNotIn("email", response.json())
+        self.assertEqual(save_mock.call_args.args[3], "alex@example.com")
+
+    def test_http_provider_application_rejects_duplicate_services(self):
+        response = TestClient(app).post(
+            "/api/provider-applications",
+            json={
+                "business_name": "Green Lawn Co",
+                "contact_name": "Alex Green",
+                "email": "alex@example.com",
+                "phone": "555-555-0100",
+                "zip_code": "60540",
+                "service_ids": ["lawn-care", "lawn-care"],
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_http_provider_search_requires_service_and_zip(self):
+        response = TestClient(app).get("/api/providers?service_id=lawn-care&zip_code=1234")
         self.assertEqual(response.status_code, 422)
 
     def test_http_search_returns_404_for_unknown_service(self):

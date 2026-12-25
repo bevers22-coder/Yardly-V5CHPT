@@ -34,7 +34,7 @@ class ApiTests(unittest.TestCase):
             for middleware in app.user_middleware
             if middleware.cls is CORSMiddleware
         )
-        self.assertTrue(cors.options["allow_credentials"])
+        self.assertTrue(cors.kwargs["allow_credentials"])
 
     def test_service_catalog_returns_available_services(self):
         with patch(

@@ -47,12 +47,17 @@ Stop with `Ctrl+C`. Re-run `docker compose up` and check the health endpoint aga
 - [ ] Submit an invalid ZIP and confirm it is rejected.
 - [ ] Restart/redeploy the service and verify the database still reports healthy.
 - [ ] Review hosting logs for startup errors and failed requests.
+- [ ] For a controlled test only, submit a professional application with explicit contact consent and verify it is stored as pending review.
+- [ ] Confirm pending applications do not appear in `GET /api/providers`; do not manually approve unverified businesses for a public directory.
 
 ## Current product limitations
 
 - A saved search stores service + ZIP interest only.
 - No professional is contacted and no job is created.
-- Provider profiles, provider matching, homeowner accounts, professional accounts, quotes, booking, messaging, reviews, and payments are not implemented.
+- A professional early-access application form and ZIP + service provider lookup API are implemented. Applications remain private and pending review; there is no secure admin moderation interface yet.
+- No verified provider listings are seeded. The public directory will correctly return no results until real professionals have been reviewed and approved.
+- Self-service professional profiles, homeowner/professional accounts, authentication, job requests, quotes, booking, messaging, reviews, and payments are not implemented.
+- The application form collects contact details. Before opening it to the public, publish a privacy policy, add rate limiting and abuse protection, and build authenticated staff review tools. Contact consent is required and timestamped, but it is not a substitute for those controls.
 - SQLite is suitable only for a small, single-instance preview with persistent storage. Before a larger public launch, migrate to managed PostgreSQL and add authentication, authorization, rate limiting, privacy controls, backups, monitoring, and abuse prevention.
 
 ## Rollback

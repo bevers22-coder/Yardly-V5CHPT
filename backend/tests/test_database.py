@@ -134,6 +134,8 @@ class DatabaseTests(unittest.TestCase):
             results = list_providers("lawn-care", "60540", database_path)
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0]["business_name"], "Green Lawn Co")
+            self.assertNotIn("email", results[0])
+            self.assertNotIn("phone", results[0])
             self.assertEqual(list_providers("landscaping", "60540", database_path), [])
             self.assertEqual(list_providers("lawn-care", "60541", database_path), [])
 

@@ -160,6 +160,7 @@ def save_provider_application(
     service_ids: list[str],
     created_at: str,
     database_path: Path = DATABASE_PATH,
+    service_area_zip_codes: list[str] | None = None,
 ) -> None:
     """Store a professional application privately until it is approved."""
     initialize_database(database_path)
@@ -173,6 +174,15 @@ def save_provider_application(
         unknown_ids = set(service_ids) - available_ids
         if unknown_ids:
             raise ValueError("One or more selected services are unavailable.")
+
+        additional_zips = service_area_zip_codes or []
+        all_zips = [primary_zip_code, *additional_zips]
+        if (
+            len(additional_zips) > 9
+            or len(set(all_zips)) != len(all_zips)
+            or any(len(zip_code) != 5 or not zip_code.isdigit() for zip_code in all_zips)
+        ):
+            raise ValueError("Add up to 9 additional, unique five-digit ZIP codes.")
 
         connection.execute(
             """
@@ -197,9 +207,9 @@ def save_provider_application(
             "INSERT INTO provider_services (provider_id, service_id) VALUES (?, ?)",
             [(provider_id, service_id) for service_id in service_ids],
         )
-        connection.execute(
+        connection.executemany(
             "INSERT INTO provider_service_areas (provider_id, zip_code) VALUES (?, ?)",
-            (provider_id, primary_zip_code),
+            [(provider_id, zip_code) for zip_code in all_zips],
         )
 
 
@@ -251,12 +261,14 @@ def list_pending_provider_applications(
                 p.phone,
                 p.description,
                 p.primary_zip_code,
+                GROUP_CONCAT(DISTINCT pa.zip_code) AS service_area_zip_codes,
                 p.created_at,
                 p.contact_consent_at,
                 GROUP_CONCAT(s.name, ', ') AS services
             FROM providers AS p
             LEFT JOIN provider_services AS ps ON ps.provider_id = p.id
             LEFT JOIN services AS s ON s.id = ps.service_id
+            LEFT JOIN provider_service_areas AS pa ON pa.provider_id = p.id
             WHERE p.status = 'pending'
             GROUP BY p.id
             ORDER BY p.created_at ASC

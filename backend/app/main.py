@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.database import (
     check_database,
+    get_public_provider_profile,
     initialize_database,
     list_providers,
     list_services,
@@ -202,6 +203,15 @@ def get_providers(
 ):
     """Find approved professionals covering the exact ZIP code and selected service."""
     return {"providers": list_providers(service_id, zip_code)}
+
+
+@app.get("/api/providers/{provider_id}")
+def get_provider_profile(provider_id: str):
+    """Return a public profile only after the professional has been approved."""
+    profile = get_public_provider_profile(provider_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="That professional profile was not found.")
+    return {"provider": profile}
 
 
 # Keep the API routes above this mount so /api requests are never handled as files.

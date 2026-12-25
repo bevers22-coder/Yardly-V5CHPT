@@ -60,6 +60,7 @@ function App() {
   function focusSearch(service) {
     if (service) setSelectedService(service);
     setNotice(null);
+    setProviderResults(null);
     setMenuOpen(false);
     document.getElementById("home-search")?.scrollIntoView({ behavior: "smooth", block: "center" });
     window.setTimeout(() => document.getElementById("zip-search")?.focus(), 350);
@@ -188,12 +189,12 @@ function App() {
               <div className="search-icon" aria-hidden="true">⌕</div>
               <label className="search-field" htmlFor="zip-search">
                 <span>YOUR ZIP CODE</span>
-                <input id="zip-search" value={zip} onChange={(event) => { setZip(event.target.value.replace(/[^0-9]/g, "").slice(0, 5)); setNotice(null); }} placeholder="Enter 5-digit ZIP" inputMode="numeric" autoComplete="postal-code" maxLength={5} aria-describedby="zip-help" />
+                <input id="zip-search" value={zip} onChange={(event) => { setZip(event.target.value.replace(/[^0-9]/g, "").slice(0, 5)); setNotice(null); setProviderResults(null); }} placeholder="Enter 5-digit ZIP" inputMode="numeric" autoComplete="postal-code" maxLength={5} aria-describedby="zip-help" />
                 <span id="zip-help" className="visually-hidden">Enter five digits. Choose a service below before submitting.</span>
               </label>
               <button type="submit" disabled={isSearching}>{isSearching ? "Saving..." : "Get started"} <span>→</span></button>
             </form>
-            {selectedServiceDetails && <div className="selected-service-note"><span>Selected service</span><strong>{selectedServiceDetails.name}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
+            {selectedServiceDetails && <div className="selected-service-note"><span>Selected service</span><strong>{selectedServiceDetails.name}</strong><button type="button" onClick={() => { setSelectedService(""); setProviderResults(null); }}>Change</button></div>}
             {notice && <div className={"search-feedback " + notice.type} role={notice.type === "error" ? "alert" : "status"} aria-live="polite"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
             {providerResults && <div className="provider-results" aria-live="polite">
               <div className="provider-results-heading"><strong>Local pros</strong><span>{providerSearchService} · {providerSearchZip}</span></div>

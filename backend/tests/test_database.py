@@ -6,6 +6,7 @@ from pathlib import Path
 from app.database import (
     check_database,
     initialize_database,
+    get_public_provider_profile,
     list_pending_provider_applications,
     list_providers,
     list_services,
@@ -115,6 +116,36 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(len(list_providers("lawn-care", "60564", database_path)), 1)
             self.assertEqual(len(list_providers("lawn-care", "60565", database_path)), 1)
             self.assertEqual(list_providers("lawn-care", "60566", database_path), [])
+
+    def test_public_profile_returns_only_approved_provider_details(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-public-profile",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "Lawn mowing and edging.",
+                "60540",
+                ["lawn-care", "yard-cleanup"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+                service_area_zip_codes=["60564"],
+            )
+            self.assertIsNone(get_public_provider_profile("provider-public-profile", database_path))
+            with sqlite3.connect(database_path) as connection:
+                connection.execute(
+                    "UPDATE providers SET status = 'approved' WHERE id = ?",
+                    ("provider-public-profile",),
+                )
+            profile = get_public_provider_profile("provider-public-profile", database_path)
+            self.assertEqual(profile["business_name"], "Green Lawn Co")
+            self.assertEqual(profile["service_area_zip_codes"], ["60540", "60564"])
+            self.assertEqual(profile["services"], ["Lawn care", "Yard cleanup"])
+            self.assertNotIn("email", profile)
+            self.assertNotIn("phone", profile)
+            self.assertNotIn("contact_name", profile)
 
     def test_pending_application_lists_all_service_area_zips(self):
         with tempfile.TemporaryDirectory() as directory:

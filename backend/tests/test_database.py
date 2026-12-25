@@ -3,7 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.database import check_database, list_services, save_search
+from app.database import (
+    check_database,
+    list_providers,
+    list_services,
+    save_provider_application,
+    save_search,
+)
 
 
 class DatabaseTests(unittest.TestCase):
@@ -37,6 +43,50 @@ class DatabaseTests(unittest.TestCase):
 
             services = list_services(database_path)
             self.assertNotIn("snow-removal", {service["id"] for service in services})
+
+    def test_pending_provider_is_not_publicly_discoverable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-pending",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "Lawn mowing and edging.",
+                "60540",
+                ["lawn-care"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+            )
+            self.assertEqual(list_providers("lawn-care", "60540", database_path), [])
+
+    def test_approved_provider_matches_only_selected_service_and_zip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-approved",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "Lawn mowing and edging.",
+                "60540",
+                ["lawn-care", "yard-cleanup"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+            )
+            with sqlite3.connect(database_path) as connection:
+                connection.execute(
+                    "UPDATE providers SET status = 'approved' WHERE id = ?",
+                    ("provider-approved",),
+                )
+
+            results = list_providers("lawn-care", "60540", database_path)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["business_name"], "Green Lawn Co")
+            self.assertEqual(list_providers("landscaping", "60540", database_path), [])
+            self.assertEqual(list_providers("lawn-care", "60541", database_path), [])
 
     def test_search_is_saved(self):
         with tempfile.TemporaryDirectory() as directory:

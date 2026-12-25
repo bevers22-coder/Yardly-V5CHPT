@@ -245,6 +245,49 @@ def list_providers(
     return [dict(row) for row in rows]
 
 
+def get_public_provider_profile(
+    provider_id: str,
+    database_path: Path = DATABASE_PATH,
+) -> dict[str, Any] | None:
+    """Return approved profile details only; never expose private contact fields."""
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        provider = connection.execute(
+            """
+            SELECT id, business_name, description, primary_zip_code
+            FROM providers
+            WHERE id = ? AND status = 'approved'
+            """,
+            (provider_id,),
+        ).fetchone()
+        if provider is None:
+            return None
+        services = connection.execute(
+            """
+            SELECT s.name
+            FROM provider_services AS ps
+            INNER JOIN services AS s ON s.id = ps.service_id
+            WHERE ps.provider_id = ? AND s.is_active = 1
+            ORDER BY s.name COLLATE NOCASE
+            """,
+            (provider_id,),
+        ).fetchall()
+        areas = connection.execute(
+            """
+            SELECT zip_code
+            FROM provider_service_areas
+            WHERE provider_id = ?
+            ORDER BY zip_code
+            """,
+            (provider_id,),
+        ).fetchall()
+    return {
+        **dict(provider),
+        "services": [row["name"] for row in services],
+        "service_area_zip_codes": [row["zip_code"] for row in areas],
+    }
+
+
 def list_pending_provider_applications(
     database_path: Path = DATABASE_PATH,
 ) -> list[dict[str, Any]]:

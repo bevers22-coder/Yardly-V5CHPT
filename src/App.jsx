@@ -20,6 +20,9 @@ function App() {
   });
   const [notice, setNotice] = useState(null);
   const [providerResults, setProviderResults] = useState(null);
+  const [selectedProviderProfile, setSelectedProviderProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
   const [providerSearchZip, setProviderSearchZip] = useState("");
   const [providerSearchService, setProviderSearchService] = useState("");
   const [providerForm, setProviderForm] = useState({
@@ -122,6 +125,27 @@ function App() {
     }
   }
 
+  async function openProviderProfile(providerId) {
+    if (selectedProviderProfile?.id === providerId) {
+      setSelectedProviderProfile(null);
+      setProfileError("");
+      return;
+    }
+    setSelectedProviderProfile(null);
+    setProfileError("");
+    setProfileLoading(true);
+    try {
+      const response = await fetch("/api/providers/" + encodeURIComponent(providerId));
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "This profile is unavailable right now.");
+      setSelectedProviderProfile(data.provider);
+    } catch (error) {
+      setProfileError(error.message || "We couldn't load this professional profile.");
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
   async function handleProviderApplication(event) {
     event.preventDefault();
     if (providerForm.service_ids.length === 0) {
@@ -206,8 +230,21 @@ function App() {
                   <strong>{provider.business_name}</strong>
                   {provider.description && <p>{provider.description}</p>}
                   <small>{provider.services}</small>
+                  <button type="button" className="profile-link" onClick={() => openProviderProfile(provider.id)} aria-expanded={selectedProviderProfile?.id === provider.id}>
+                    {selectedProviderProfile?.id === provider.id ? "Hide profile" : "View profile"} <span>↗</span>
+                  </button>
+                  {selectedProviderProfile?.id === provider.id && (
+                    <div className="public-provider-profile">
+                      <strong>Services and coverage</strong>
+                      <p>{selectedProviderProfile.description || "This professional has not added a business introduction yet."}</p>
+                      <div className="profile-service-list">{selectedProviderProfile.services.map((service) => <span key={service}>{service}</span>)}</div>
+                      <small>Serving ZIP codes: {selectedProviderProfile.service_area_zip_codes.join(", ")}</small>
+                    </div>
+                  )}
                 </article>
               ))}
+              {profileLoading && <p className="profile-loading" role="status">Loading professional profile...</p>}
+              {profileError && <p className="profile-error" role="alert">{profileError}</p>}
             </div>}
             <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly API connected · search saving is available." : apiStatus === "offline" ? "Search preview available · API connection needed to save." : "Connecting to Yardly..."}</span></div>
             <p className="search-disclaimer">No booking or provider contact happens when you submit this early-access search.</p>

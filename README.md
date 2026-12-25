@@ -57,7 +57,7 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 - `GET /api/health` — confirms that the API is running.
 - `GET /api/services` — returns the active service catalogue.
 - `POST /api/searches` — validates and saves a service + five-digit ZIP-code search to SQLite.
-- `POST /api/provider-applications` — accepts a professional's business/contact details and selected services as a private, pending-review application. It requires explicit contact consent and records the consent timestamp.
+- `POST /api/provider-applications` — accepts a professional's business/contact details and selected services as a private, pending-review application. It requires explicit contact consent and records the consent timestamp. Applicants can list up to 9 additional ZIP codes they serve; approved providers can appear in searches across every submitted service-area ZIP.
 - `GET /api/providers?service_id=lawn-care&zip_code=60540` — returns approved professionals matching the exact service and ZIP code; pending applications are never included.
 
 Example request:

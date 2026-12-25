@@ -32,7 +32,7 @@ def cors_configuration(origins_value: str | None = None) -> tuple[list[str], str
         return configured_origins, None
     return (
         ["http://localhost:5173", "http://127.0.0.1:5173"],
-        r"https://.*\\.app\\.github\\.dev",
+        r"https://.*\.app\.github\.dev",
     )
 
 

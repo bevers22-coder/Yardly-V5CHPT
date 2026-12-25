@@ -3,13 +3,20 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.database import check_database, initialize_database, list_services, save_search
+from app.database import (
+    check_database,
+    initialize_database,
+    list_providers,
+    list_services,
+    save_provider_application,
+    save_search,
+)
 
 APP_VERSION = "0.3.0"
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "dist"
@@ -56,6 +63,24 @@ initialize_database()
 class SearchCreate(BaseModel):
     service_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$")
     zip_code: str = Field(pattern=r"^\d{5}$")
+
+
+class ProviderApplicationCreate(BaseModel):
+    business_name: str = Field(min_length=2, max_length=100, strip_whitespace=True)
+    contact_name: str = Field(min_length=2, max_length=100, strip_whitespace=True)
+    email: str = Field(
+        min_length=6,
+        max_length=254,
+        pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+    )
+    phone: str = Field(
+        min_length=7,
+        max_length=25,
+        pattern=r"^\\+?[0-9][0-9()\\-\\s.]{5,23}$",
+    )
+    description: str = Field(default="", max_length=500)
+    zip_code: str = Field(pattern=r"^\\d{5}$")
+    service_ids: list[str] = Field(min_length=1, max_length=4)
 
 
 @app.get("/")
@@ -118,6 +143,50 @@ def create_search(search: SearchCreate):
         "created_at": created_at,
         "message": "Your search was saved. Provider matching is not available yet, and no professionals have been contacted.",
     }
+
+
+@app.post("/api/provider-applications", status_code=201)
+def create_provider_application(application: ProviderApplicationCreate):
+    """Accept a professional application; new profiles remain private and pending review."""
+    service_ids = list(dict.fromkeys(application.service_ids))
+    if len(service_ids) != len(application.service_ids):
+        raise HTTPException(status_code=422, detail="Choose each service only once.")
+
+    available_ids = {service["id"] for service in list_services()}
+    if not set(service_ids).issubset(available_ids):
+        raise HTTPException(status_code=422, detail="One or more selected services are unavailable.")
+
+    application_id = str(uuid4())
+    created_at = datetime.now(timezone.utc).isoformat()
+    try:
+        save_provider_application(
+            application_id,
+            application.business_name,
+            application.contact_name,
+            application.email.lower(),
+            application.phone.strip(),
+            application.description.strip(),
+            application.zip_code,
+            service_ids,
+            created_at,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    return {
+        "id": application_id,
+        "status": "pending_review",
+        "message": "Your application was received. It will not appear in homeowner search until it has been reviewed and approved.",
+    }
+
+
+@app.get("/api/providers")
+def get_providers(
+    service_id: str = Query(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$"),
+    zip_code: str = Query(pattern=r"^\\d{5}$"),
+):
+    """Find approved professionals covering the exact ZIP code and selected service."""
+    return {"providers": list_providers(service_id, zip_code)}
 
 
 # Keep the API routes above this mount so /api requests are never handled as files.

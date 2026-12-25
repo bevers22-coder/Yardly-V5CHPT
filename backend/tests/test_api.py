@@ -283,6 +283,28 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json(), {"providers": expected})
         list_mock.assert_called_once_with("lawn-care", "60540")
 
+    def test_http_provider_profile_returns_public_profile(self):
+        expected = {
+            "id": "provider-1",
+            "business_name": "Green Lawn Co",
+            "description": "Lawn mowing.",
+            "primary_zip_code": "60540",
+            "services": ["Lawn care"],
+            "service_area_zip_codes": ["60540", "60564"],
+        }
+        with patch("app.main.get_public_provider_profile", return_value=expected):
+            response = TestClient(app).get("/api/providers/provider-1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"provider": expected})
+        self.assertNotIn("email", response.json()["provider"])
+        self.assertNotIn("phone", response.json()["provider"])
+        self.assertNotIn("contact_name", response.json()["provider"])
+
+    def test_http_provider_profile_hides_missing_or_unapproved_profiles(self):
+        with patch("app.main.get_public_provider_profile", return_value=None):
+            response = TestClient(app).get("/api/providers/provider-pending")
+        self.assertEqual(response.status_code, 404)
+
     def test_http_provider_search_requires_service_and_zip(self):
         response = TestClient(app).get("/api/providers?service_id=lawn-care&zip_code=1234")
         self.assertEqual(response.status_code, 422)

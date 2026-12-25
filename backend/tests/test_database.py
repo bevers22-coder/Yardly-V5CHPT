@@ -6,8 +6,10 @@ from pathlib import Path
 from app.database import (
     check_database,
     initialize_database,
+    list_pending_provider_applications,
     list_providers,
     list_services,
+    review_provider_application,
     save_provider_application,
     save_search,
 )
@@ -87,6 +89,53 @@ class DatabaseTests(unittest.TestCase):
                 database_path,
             )
             self.assertEqual(list_providers("lawn-care", "60540", database_path), [])
+
+    def test_staff_review_can_approve_a_pending_provider_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-review",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "",
+                "60540",
+                ["lawn-care"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+            )
+            pending = list_pending_provider_applications(database_path)
+            self.assertEqual(len(pending), 1)
+            self.assertEqual(pending[0]["email"], "alex@example.com")
+            self.assertTrue(review_provider_application("provider-review", "approved", database_path))
+            self.assertFalse(review_provider_application("provider-review", "rejected", database_path))
+            self.assertEqual(len(list_providers("lawn-care", "60540", database_path)), 1)
+
+    def test_staff_review_can_reject_without_publishing_provider(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-reject",
+                "Green Lawn Co",
+                "Alex Green",
+                "alex@example.com",
+                "555-555-0100",
+                "",
+                "60540",
+                ["lawn-care"],
+                "2026-12-24T12:00:00+00:00",
+                database_path,
+            )
+            self.assertTrue(review_provider_application("provider-reject", "rejected", database_path))
+            self.assertEqual(list_pending_provider_applications(database_path), [])
+            self.assertEqual(list_providers("lawn-care", "60540", database_path), [])
+
+    def test_review_rejects_invalid_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            with self.assertRaises(ValueError):
+                review_provider_application("provider-1", "published", database_path)
 
     def test_provider_application_records_contact_consent_timestamp(self):
         with tempfile.TemporaryDirectory() as directory:

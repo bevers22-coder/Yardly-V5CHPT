@@ -56,7 +56,8 @@ Stop with `Ctrl+C`. Re-run `docker compose up` and check the health endpoint aga
 - No professional is contacted and no job is created.
 - A professional early-access application form and ZIP + service provider lookup API are implemented. Applications remain private and pending review; there is no secure admin moderation interface yet.
 - No verified provider listings are seeded. The public directory will correctly return no results until real professionals have been reviewed and approved.
-- Self-service professional profiles, homeowner/professional accounts, authentication, job requests, quotes, booking, messaging, reviews, and payments are not implemented.
+- Approved professionals can edit their public profile, services, service areas, and availability using staff-issued revocable access tokens. This is an interim profile-management flow, not full account authentication.
+- Full homeowner/professional email-password accounts, email verification, password recovery, job requests, quotes, booking, messaging, reviews, and payments are not implemented.
 - The application form collects contact details. Before opening it to the public, publish a privacy policy, add rate limiting and abuse protection, and build authenticated staff review tools. Contact consent is required and timestamped, but it is not a substitute for those controls.
 - SQLite is suitable only for a small, single-instance preview with persistent storage. Before a larger public launch, migrate to managed PostgreSQL and add authentication, authorization, rate limiting, privacy controls, backups, monitoring, and abuse prevention.
 

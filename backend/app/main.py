@@ -81,6 +81,7 @@ class ProviderApplicationCreate(BaseModel):
     description: str = Field(default="", max_length=500)
     zip_code: str = Field(pattern=r"^\d{5}$")
     service_ids: list[str] = Field(min_length=1, max_length=4)
+    contact_consent: bool
 
 
 @app.get("/")
@@ -148,6 +149,8 @@ def create_search(search: SearchCreate):
 @app.post("/api/provider-applications", status_code=201)
 def create_provider_application(application: ProviderApplicationCreate):
     """Accept a professional application; new profiles remain private and pending review."""
+    if not application.contact_consent:
+        raise HTTPException(status_code=422, detail="Please confirm the contact and data-use notice.")
     service_ids = list(dict.fromkeys(application.service_ids))
     if len(service_ids) != len(application.service_ids):
         raise HTTPException(status_code=422, detail="Choose each service only once.")

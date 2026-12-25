@@ -31,6 +31,12 @@ function App() {
   });
   const [providerSubmitting, setProviderSubmitting] = useState(false);
   const [providerNotice, setProviderNotice] = useState(null);
+  const [portalToken, setPortalToken] = useState("");
+  const [portalProfile, setPortalProfile] = useState(null);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalSaving, setPortalSaving] = useState(false);
+  const [portalNotice, setPortalNotice] = useState(null);
+  const [portalForm, setPortalForm] = useState({ business_name: "", description: "", primary_zip_code: "", additional_zip_codes: "", service_ids: [], availability_note: "", accepting_new_work: true });
 
   const selectedServiceDetails = useMemo(
     () => serviceOptions.find((service) => service.name === selectedService),
@@ -143,6 +149,66 @@ function App() {
       setProfileError(error.message || "We couldn't load this professional profile.");
     } finally {
       setProfileLoading(false);
+    }
+  }
+
+  async function loadProfessionalProfile(event) {
+    event.preventDefault();
+    if (!portalToken.trim()) {
+      setPortalNotice({ type: "error", message: "Enter the private access token provided by the Yardly team." });
+      return;
+    }
+    setPortalLoading(true);
+    setPortalNotice(null);
+    try {
+      const response = await fetch("/api/provider/profile", {
+        headers: { Authorization: "Bearer " + portalToken.trim() },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "We couldn't load your profile.");
+      const profile = data.provider;
+      setPortalProfile(profile);
+      setPortalForm({
+        business_name: profile.business_name || "",
+        description: profile.description || "",
+        primary_zip_code: profile.primary_zip_code || "",
+        additional_zip_codes: (profile.service_area_zip_codes || []).filter((zipCode) => zipCode !== profile.primary_zip_code).join(", "),
+        service_ids: serviceOptions.filter((service) => (profile.services || []).includes(service.name)).map((service) => service.id),
+        availability_note: profile.availability_note || "",
+        accepting_new_work: Boolean(profile.accepting_new_work),
+      });
+      setPortalNotice({ type: "success", message: "Your profile is loaded. You can edit it below." });
+    } catch (error) {
+      setPortalProfile(null);
+      setPortalNotice({ type: "error", message: error.message || "Profile access failed." });
+    } finally {
+      setPortalLoading(false);
+    }
+  }
+
+  async function saveProfessionalProfile(event) {
+    event.preventDefault();
+    setPortalSaving(true);
+    setPortalNotice(null);
+    try {
+      const response = await fetch("/api/provider/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + portalToken.trim() },
+        body: JSON.stringify({
+          ...portalForm,
+          additional_zip_codes: portalForm.additional_zip_codes.split(/[\\s,;]+/).filter(Boolean),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "We couldn't save your profile.");
+      const refreshed = await fetch("/api/provider/profile", { headers: { Authorization: "Bearer " + portalToken.trim() } });
+      const refreshedData = await refreshed.json().catch(() => ({}));
+      if (refreshed.ok) setPortalProfile(refreshedData.provider);
+      setPortalNotice({ type: "success", message: "Your public Yardly profile has been updated." });
+    } catch (error) {
+      setPortalNotice({ type: "error", message: error.message || "Profile update failed." });
+    } finally {
+      setPortalSaving(false);
     }
   }
 
@@ -322,7 +388,30 @@ function App() {
             <label className="provider-consent"><input type="checkbox" required checked={providerForm.contact_consent} onChange={(event) => setProviderForm({ ...providerForm, contact_consent: event.target.checked })} />I agree Yardly may contact me about this application and understand my contact details are stored privately for review.</label>
             <button type="submit" disabled={providerSubmitting}>{providerSubmitting ? "Submitting..." : "Submit application"} <span>↗</span></button>
             <small className="provider-privacy-note">Your contact details are used for application review and are not shown in public provider search. This early-access form is not yet a professional account.</small>
-          </form><div className="banner-leaf">✳</div>
+          </form><div className="provider-portal">
+            <div className="eyebrow">ALREADY APPROVED?</div>
+            <h3>Manage your professional profile</h3>
+            <p>Use the private access token provided by the Yardly team. Your token stays in this browser session and is not saved to your device.</p>
+            <form className="portal-access-form" onSubmit={loadProfessionalProfile}>
+              <label>Professional access token<input type="password" autoComplete="off" value={portalToken} onChange={(event) => { setPortalToken(event.target.value); setPortalProfile(null); }} placeholder="Paste your private access token" /></label>
+              <button type="submit" disabled={portalLoading}>{portalLoading ? "Loading..." : "Load my profile"}</button>
+            </form>
+            {portalNotice && <p className={"portal-notice " + portalNotice.type} role={portalNotice.type === "error" ? "alert" : "status"}>{portalNotice.message}</p>}
+            {portalProfile && <form className="portal-edit-form" onSubmit={saveProfessionalProfile}>
+              <label>Business name<input required minLength={2} maxLength={100} value={portalForm.business_name} onChange={(event) => setPortalForm({ ...portalForm, business_name: event.target.value })} /></label>
+              <label>Business introduction<textarea maxLength={500} rows={3} value={portalForm.description} onChange={(event) => setPortalForm({ ...portalForm, description: event.target.value })} /></label>
+              <div className="portal-edit-grid">
+                <label>Primary ZIP<input required inputMode="numeric" maxLength={5} pattern="[0-9]{5}" value={portalForm.primary_zip_code} onChange={(event) => setPortalForm({ ...portalForm, primary_zip_code: event.target.value.replace(/[^0-9]/g, "").slice(0, 5) })} /></label>
+                <label>Additional ZIP codes<input value={portalForm.additional_zip_codes} onChange={(event) => setPortalForm({ ...portalForm, additional_zip_codes: event.target.value.replace(/[^0-9,;\\s]/g, "") })} placeholder="60564, 60565" /></label>
+              </div>
+              <label>Services offered</label>
+              <div className="portal-service-options">{serviceOptions.map((service) => <label key={service.id}><input type="checkbox" checked={portalForm.service_ids.includes(service.id)} onChange={(event) => setPortalForm({ ...portalForm, service_ids: event.target.checked ? [...portalForm.service_ids, service.id] : portalForm.service_ids.filter((id) => id !== service.id) })} />{service.name}</label>)}</div>
+              <label>Availability note<input maxLength={240} value={portalForm.availability_note} onChange={(event) => setPortalForm({ ...portalForm, availability_note: event.target.value })} placeholder="Weekdays, 8 AM–5 PM" /></label>
+              <label className="portal-accepting"><input type="checkbox" checked={portalForm.accepting_new_work} onChange={(event) => setPortalForm({ ...portalForm, accepting_new_work: event.target.checked })} />I'm currently accepting new work</label>
+              <button type="submit" disabled={portalSaving}>{portalSaving ? "Saving..." : "Save profile changes"} <span>↗</span></button>
+            </form>}
+            <small className="provider-privacy-note">Lost or exposed your token? Contact the Yardly team to revoke it and issue a replacement. This is an early-access profile tool, not a full account login.</small>
+          </div><div className="banner-leaf">✳</div>
         </section>
 
         <section className="faq-section" aria-labelledby="faq-title">

@@ -228,7 +228,7 @@ def list_providers(
                 p.business_name,
                 p.description,
                 p.primary_zip_code,
-                GROUP_CONCAT(s.name, ', ') AS services
+                GROUP_CONCAT(DISTINCT s.name) AS services
             FROM providers AS p
             INNER JOIN provider_services AS ps ON ps.provider_id = p.id
             INNER JOIN services AS s ON s.id = ps.service_id

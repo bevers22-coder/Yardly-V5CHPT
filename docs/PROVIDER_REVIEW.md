@@ -14,7 +14,7 @@ python -m scripts.manage_providers list
 
 On Windows PowerShell, activate with `.venv\\Scripts\\Activate.ps1` instead.
 
-The list command displays private contact details. Only run it in a trusted development or operations environment. Review each business using an appropriate verification process before approving it.
+The list command displays private contact details and all submitted service-area ZIP codes. Only run it in a trusted development or operations environment. Review each business using an appropriate verification process before approving it.
 
 ## Approve or reject an application
 
@@ -47,7 +47,7 @@ After approving a real application, query its exact service and ZIP:
 curl "http://localhost:8000/api/providers?service_id=lawn-care&zip_code=60540"
 ```
 
-Only approved profiles with both the requested service and exact ZIP coverage are returned. Public results omit contact email and phone.
+Only approved profiles with both the requested service and a matching submitted ZIP code are returned. Providers may submit a primary ZIP plus up to 9 additional service-area ZIP codes. Public results omit contact email and phone.
 
 ## Current limitations
 

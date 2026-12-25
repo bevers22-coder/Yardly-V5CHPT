@@ -9,7 +9,7 @@ The project is being rebuilt as a responsive React + Vite frontend and a Python 
 - `src/` — React frontend
 - `backend/app/main.py` — FastAPI application and API routes
 - `backend/app/database.py` — SQLite persistence and initial service catalogue
-- `backend/tests/` — backend database tests
+- `backend/tests/` — backend API and database regression tests
 - `backend/data/` — local SQLite database (created automatically and not committed)
 
 ## Run the app in Codespaces
@@ -69,7 +69,7 @@ Example request:
 }
 ```
 
-A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider applications and an approved-provider directory foundation are implemented. Applications are not public listings until reviewed and approved. Secure professional/homeowner accounts, self-service profile management, job workflows, messaging, and payments are not implemented yet.
+A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider applications and an approved-provider directory foundation are implemented. Applications are not public listings until reviewed and approved. Secure professional/homeowner accounts, self-service profile management, staff moderation, job workflows, messaging, and payments are not implemented yet. Before public use of the application form, add a privacy policy, rate limiting/abuse protection, and authenticated staff review tools.
 
 ## Run backend tests
 

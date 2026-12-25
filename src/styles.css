@@ -127,3 +127,22 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 
 .provider-form .provider-description-label input[type=text]{width:100%;min-width:0;border:1px solid #dce4d6;border-radius:6px;background:#fff;color:#294a37;padding:10px;font:inherit;font-size:12px;outline-offset:2px}
 .dark-theme .provider-form .provider-description-label input[type=text]{background:#223329;border-color:#405442;color:#e5eee0}
+
+
+/* Public professional profile preview */
+.profile-link{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:0;border:0;background:transparent;color:#66864f;font-size:10px;font-weight:700;cursor:pointer}
+.profile-link span{font-size:13px}
+.profile-link:hover{text-decoration:underline;text-underline-offset:3px}
+.profile-link:focus-visible{outline:2px solid #8eaa70;outline-offset:4px;border-radius:3px}
+.public-provider-profile{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.public-provider-profile>strong{font-size:10px;color:var(--deep)}
+.public-provider-profile>p{margin:7px 0 10px;font-size:10px;line-height:1.7;color:var(--muted)}
+.public-provider-profile>small{display:block;margin-top:10px;font-size:9px;line-height:1.6;color:var(--muted)}
+.profile-service-list{display:flex;flex-wrap:wrap;gap:6px}
+.profile-service-list span{padding:5px 8px;border-radius:20px;background:#e9efdf;color:#496640;font-size:9px;font-weight:600}
+.profile-loading,.profile-error{font-size:10px;line-height:1.6;color:var(--muted)}
+.profile-error{color:#a44f37}
+.dark-theme .public-provider-profile{background:#19271f;border-color:#405442}
+.dark-theme .public-provider-profile>strong{color:#e5eee0}
+.dark-theme .profile-service-list span{background:#31462f;color:#d3e4bf}
+.dark-theme .profile-link{color:#c5dfa9}

@@ -43,6 +43,20 @@ class ApiTests(unittest.TestCase):
         )
         self.assertTrue(cors.kwargs["allow_credentials"])
 
+    def test_provider_application_rejects_invalid_email_phone_and_zip(self):
+        valid = {
+            "business_name": "Green Lawn Co",
+            "contact_name": "Alex Green",
+            "email": "alex@example.com",
+            "phone": "555-555-0100",
+            "zip_code": "60540",
+            "service_ids": ["lawn-care"],
+        }
+        for field, value in (("email", "not-an-email"), ("phone", "call me"), ("zip_code", "6054")):
+            with self.subTest(field=field):
+                with self.assertRaises(ValidationError):
+                    ProviderApplicationCreate(**{**valid, field: value})
+
     def test_provider_application_requires_contact_details_and_a_service(self):
         with self.assertRaises(ValidationError):
             ProviderApplicationCreate(
@@ -186,6 +200,22 @@ class ApiTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 422)
+
+    def test_http_provider_search_returns_only_matching_directory_results(self):
+        expected = [{
+            "id": "provider-1",
+            "business_name": "Green Lawn Co",
+            "description": "Lawn mowing.",
+            "primary_zip_code": "60540",
+            "services": "Lawn care",
+        }]
+        with patch("app.main.list_providers", return_value=expected) as list_mock:
+            response = TestClient(app).get(
+                "/api/providers?service_id=lawn-care&zip_code=60540"
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"providers": expected})
+        list_mock.assert_called_once_with("lawn-care", "60540")
 
     def test_http_provider_search_requires_service_and_zip(self):
         response = TestClient(app).get("/api/providers?service_id=lawn-care&zip_code=1234")

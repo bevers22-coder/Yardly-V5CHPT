@@ -123,3 +123,7 @@ footer{max-width:1320px;margin:auto;padding:26px 48px 36px;border-top:1px solid 
 .dark-theme .provider-form .provider-consent{color:#c2d0c0}
 
 .provider-form button:focus-visible,.provider-form input:focus-visible,.provider-form textarea:focus-visible{outline:2px solid #8eaa70;outline-offset:2px}
+
+
+.provider-form .provider-description-label input[type=text]{width:100%;min-width:0;border:1px solid #dce4d6;border-radius:6px;background:#fff;color:#294a37;padding:10px;font:inherit;font-size:12px;outline-offset:2px}
+.dark-theme .provider-form .provider-description-label input[type=text]{background:#223329;border-color:#405442;color:#e5eee0}

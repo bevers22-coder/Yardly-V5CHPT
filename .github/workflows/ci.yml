@@ -31,8 +31,7 @@ jobs:
         working-directory: backend
       - name: Validate deployment and provider-review scripts
         run: |
-          python -m py_compile scripts/smoke_test.py
-          python -m py_compile scripts/manage_providers.py
+          python -m py_compile scripts/smoke_test.py backend/scripts/manage_providers.py
 
   container:
     name: Docker build and runtime smoke test

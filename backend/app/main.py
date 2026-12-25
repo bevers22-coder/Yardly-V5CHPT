@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,11 +12,13 @@ from pydantic import BaseModel, Field
 from app.database import (
     check_database,
     get_public_provider_profile,
+    get_provider_id_for_access_token,
     initialize_database,
     list_providers,
     list_services,
     save_provider_application,
     save_search,
+    update_provider_profile,
 )
 
 APP_VERSION = "0.3.0"
@@ -64,6 +66,16 @@ initialize_database()
 class SearchCreate(BaseModel):
     service_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9-]+$")
     zip_code: str = Field(pattern=r"^\d{5}$")
+
+
+class ProviderProfileUpdate(BaseModel):
+    business_name: str = Field(min_length=2, max_length=100, strip_whitespace=True)
+    description: str = Field(default="", max_length=500)
+    primary_zip_code: str = Field(pattern=r"^\\d{5}$")
+    additional_zip_codes: list[str] = Field(default_factory=list, max_length=9)
+    service_ids: list[str] = Field(min_length=1, max_length=4)
+    availability_note: str = Field(default="", max_length=240)
+    accepting_new_work: bool = True
 
 
 class ProviderApplicationCreate(BaseModel):
@@ -212,6 +224,45 @@ def get_provider_profile(provider_id: str):
     if profile is None:
         raise HTTPException(status_code=404, detail="That professional profile was not found.")
     return {"provider": profile}
+
+
+@app.patch("/api/provider/profile")
+def update_own_provider_profile(
+    profile: ProviderProfileUpdate,
+    authorization: str | None = Header(default=None),
+):
+    """Update a professional's public profile using their private access token."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="A valid professional access token is required.")
+    provider_id = get_provider_id_for_access_token(token)
+    if provider_id is None:
+        raise HTTPException(status_code=401, detail="That professional access token is invalid or revoked.")
+    all_zips = [profile.primary_zip_code, *profile.additional_zip_codes]
+    if (
+        len(set(all_zips)) != len(all_zips)
+        or any(not zip_code.isdigit() or len(zip_code) != 5 for zip_code in all_zips)
+    ):
+        raise HTTPException(status_code=422, detail="Use unique five-digit ZIP codes.")
+    available_ids = {service["id"] for service in list_services()}
+    if len(set(profile.service_ids)) != len(profile.service_ids) or not set(profile.service_ids).issubset(available_ids):
+        raise HTTPException(status_code=422, detail="Choose available services without duplicates.")
+    try:
+        updated = update_provider_profile(
+            provider_id,
+            profile.business_name,
+            profile.description.strip(),
+            profile.primary_zip_code,
+            profile.additional_zip_codes,
+            profile.service_ids,
+            profile.availability_note.strip(),
+            profile.accepting_new_work,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if not updated:
+        raise HTTPException(status_code=403, detail="Only approved professionals can edit a public profile.")
+    return {"status": "updated", "message": "Your public professional profile was updated."}
 
 
 # Keep the API routes above this mount so /api requests are never handled as files.

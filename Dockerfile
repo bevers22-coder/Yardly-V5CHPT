@@ -18,6 +18,7 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app ./app
+COPY backend/scripts ./scripts
 COPY --from=frontend /build/dist /app/dist
 RUN mkdir -p /data
 

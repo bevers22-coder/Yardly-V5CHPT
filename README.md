@@ -60,6 +60,8 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 - `POST /api/provider-applications` — accepts a professional's business/contact details and selected services as a private, pending-review application. It requires explicit contact consent and records the consent timestamp. Applicants can list up to 9 additional ZIP codes they serve; approved providers can appear in searches across every submitted service-area ZIP.
 - `GET /api/providers?service_id=lawn-care&zip_code=60540` — returns approved professionals matching the exact service and ZIP code; pending applications are never included.
 - `GET /api/providers/{provider_id}` — returns an approved public profile, including services, service areas, and availability; private contact details are excluded.
+- `GET /api/provider/profile` — returns the authenticated professional's own profile for editing when a valid staff-issued bearer token is supplied.
+- `PATCH /api/provider/profile` — updates the authenticated professional's public profile.
 - `PATCH /api/provider/profile` — lets an approved professional update their public profile with a private bearer token issued by trusted staff. Editable fields include business name, introduction, services, service ZIP codes, availability note, and whether they are accepting new work.
 
 Example request:

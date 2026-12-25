@@ -59,6 +59,8 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 - `POST /api/searches` — validates and saves a service + five-digit ZIP-code search to SQLite.
 - `POST /api/provider-applications` — accepts a professional's business/contact details and selected services as a private, pending-review application. It requires explicit contact consent and records the consent timestamp. Applicants can list up to 9 additional ZIP codes they serve; approved providers can appear in searches across every submitted service-area ZIP.
 - `GET /api/providers?service_id=lawn-care&zip_code=60540` — returns approved professionals matching the exact service and ZIP code; pending applications are never included.
+- `GET /api/providers/{provider_id}` — returns an approved public profile, including services, service areas, and availability; private contact details are excluded.
+- `PATCH /api/provider/profile` — lets an approved professional update their public profile with a private bearer token issued by trusted staff. Editable fields include business name, introduction, services, service ZIP codes, availability note, and whether they are accepting new work.
 
 Example request:
 
@@ -69,7 +71,7 @@ Example request:
 }
 ```
 
-A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider applications and an approved-provider directory foundation are implemented. Applications are not public listings until reviewed and approved. Secure professional/homeowner accounts, self-service profile management, staff moderation, job workflows, messaging, and payments are not implemented yet. Before public use of the application form, add a privacy policy, rate limiting/abuse protection, and authenticated staff review tools.
+A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider applications and an approved-provider directory foundation are implemented. Applications are not public listings until reviewed and approved. Full homeowner accounts, email verification, password recovery, and job workflows, messaging, and payments are not implemented yet. A limited professional profile-access flow is implemented: trusted staff can issue a private access token to an approved provider, and the provider can use it to update public profile details. Tokens are stored as SHA-256 hashes, displayed only once, and can be revoked by staff. This is an interim profile-management credential, not a full login/account system. Before public use of the application form, add a privacy policy, rate limiting/abuse protection, and authenticated staff review tools.
 
 ## Run backend tests
 
@@ -83,7 +85,7 @@ python -m unittest discover -s tests -v
 
 1. Establish the API, service catalogue, and persistent database.
 2. Add secure homeowner and professional accounts, application moderation, spam protection, and privacy controls.
-3. Build self-service professional profiles and expand service areas beyond the initial ZIP code.
+3. Expand professional self-service profile management, service areas, and availability (initial token-protected profile editing is now implemented).
 4. Build job posting, quotes/applications, hiring, and scheduling.
 5. Add messaging, notifications, reviews, and trust/safety workflows.
 6. Integrate payments and the marketplace commission workflow.

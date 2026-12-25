@@ -179,6 +179,7 @@ class ApiTests(unittest.TestCase):
                     "description": "Lawn mowing and edging.",
                     "zip_code": "60540",
                     "service_ids": ["lawn-care"],
+                    "contact_consent": True,
                 },
             )
 
@@ -186,6 +187,23 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["status"], "pending_review")
         self.assertNotIn("email", response.json())
         self.assertEqual(save_mock.call_args.args[3], "alex@example.com")
+
+    def test_http_provider_application_requires_contact_consent(self):
+        with patch("app.main.save_provider_application") as save_mock:
+            response = TestClient(app).post(
+                "/api/provider-applications",
+                json={
+                    "business_name": "Green Lawn Co",
+                    "contact_name": "Alex Green",
+                    "email": "alex@example.com",
+                    "phone": "555-555-0100",
+                    "zip_code": "60540",
+                    "service_ids": ["lawn-care"],
+                    "contact_consent": False,
+                },
+            )
+        self.assertEqual(response.status_code, 422)
+        save_mock.assert_not_called()
 
     def test_http_provider_application_rejects_duplicate_services(self):
         response = TestClient(app).post(

@@ -188,6 +188,54 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("email", response.json())
         self.assertEqual(save_mock.call_args.args[3], "alex@example.com")
 
+    def test_http_provider_application_accepts_additional_service_areas(self):
+        payload = {
+            "business_name": "Green Lawn Co",
+            "contact_name": "Alex Green",
+            "email": "alex@example.com",
+            "phone": "555-555-0100",
+            "zip_code": "60540",
+            "service_ids": ["lawn-care"],
+            "service_area_zip_codes": ["60564", "60565"],
+            "contact_consent": True,
+        }
+        with patch("app.main.save_provider_application") as save_mock:
+            response = TestClient(app).post("/api/provider-applications", json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(save_mock.call_args.kwargs["service_area_zip_codes"], ["60564", "60565"])
+
+    def test_http_provider_application_rejects_duplicate_or_invalid_service_area_zips(self):
+        base = {
+            "business_name": "Green Lawn Co",
+            "contact_name": "Alex Green",
+            "email": "alex@example.com",
+            "phone": "555-555-0100",
+            "zip_code": "60540",
+            "service_ids": ["lawn-care"],
+            "contact_consent": True,
+        }
+        for zips in (["60540"], ["60564", "60564"], ["6056A"]):
+            with self.subTest(zips=zips):
+                response = TestClient(app).post(
+                    "/api/provider-applications",
+                    json={**base, "service_area_zip_codes": zips},
+                )
+                self.assertEqual(response.status_code, 422)
+
+    def test_http_provider_application_rejects_more_than_nine_additional_zips(self):
+        payload = {
+            "business_name": "Green Lawn Co",
+            "contact_name": "Alex Green",
+            "email": "alex@example.com",
+            "phone": "555-555-0100",
+            "zip_code": "60540",
+            "service_ids": ["lawn-care"],
+            "service_area_zip_codes": [f"605{i:02d}" for i in range(10)],
+            "contact_consent": True,
+        }
+        response = TestClient(app).post("/api/provider-applications", json=payload)
+        self.assertEqual(response.status_code, 422)
+
     def test_http_provider_application_requires_contact_consent(self):
         with patch("app.main.save_provider_application") as save_mock:
             response = TestClient(app).post(

@@ -51,6 +51,46 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
             """
         )
         connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS providers (
+                id TEXT PRIMARY KEY,
+                business_name TEXT NOT NULL CHECK(length(business_name) BETWEEN 2 AND 100),
+                contact_name TEXT NOT NULL CHECK(length(contact_name) BETWEEN 2 AND 100),
+                email TEXT NOT NULL CHECK(length(email) <= 254),
+                phone TEXT NOT NULL CHECK(length(phone) BETWEEN 7 AND 25),
+                description TEXT NOT NULL DEFAULT '' CHECK(length(description) <= 500),
+                primary_zip_code TEXT NOT NULL CHECK(length(primary_zip_code) = 5),
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending', 'approved', 'rejected')),
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS provider_services (
+                provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+                service_id TEXT NOT NULL REFERENCES services(id),
+                PRIMARY KEY (provider_id, service_id)
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS provider_service_areas (
+                provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+                zip_code TEXT NOT NULL CHECK(length(zip_code) = 5),
+                PRIMARY KEY (provider_id, zip_code)
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_providers_status ON providers(status)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_provider_areas_zip ON provider_service_areas(zip_code)"
+        )
+        connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_searches_zip_created ON searches(zip_code, created_at)"
         )
         connection.executemany(
@@ -98,3 +138,88 @@ def save_search(
             """,
             (search_id, service_id, zip_code, created_at),
         )
+
+
+def save_provider_application(
+    provider_id: str,
+    business_name: str,
+    contact_name: str,
+    email: str,
+    phone: str,
+    description: str,
+    primary_zip_code: str,
+    service_ids: list[str],
+    created_at: str,
+    database_path: Path = DATABASE_PATH,
+) -> None:
+    """Store a professional application privately until it is approved."""
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        available_ids = {
+            row["id"]
+            for row in connection.execute(
+                "SELECT id FROM services WHERE is_active = 1"
+            ).fetchall()
+        }
+        unknown_ids = set(service_ids) - available_ids
+        if unknown_ids:
+            raise ValueError("One or more selected services are unavailable.")
+
+        connection.execute(
+            """
+            INSERT INTO providers (
+                id, business_name, contact_name, email, phone, description,
+                primary_zip_code, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+            """,
+            (
+                provider_id,
+                business_name,
+                contact_name,
+                email,
+                phone,
+                description,
+                primary_zip_code,
+                created_at,
+            ),
+        )
+        connection.executemany(
+            "INSERT INTO provider_services (provider_id, service_id) VALUES (?, ?)",
+            [(provider_id, service_id) for service_id in service_ids],
+        )
+        connection.execute(
+            "INSERT INTO provider_service_areas (provider_id, zip_code) VALUES (?, ?)",
+            (provider_id, primary_zip_code),
+        )
+
+
+def list_providers(
+    service_id: str,
+    zip_code: str,
+    database_path: Path = DATABASE_PATH,
+) -> list[dict[str, Any]]:
+    """Return only approved professionals matching both service and ZIP code."""
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                p.id,
+                p.business_name,
+                p.description,
+                p.primary_zip_code,
+                GROUP_CONCAT(s.name, ', ') AS services
+            FROM providers AS p
+            INNER JOIN provider_services AS ps ON ps.provider_id = p.id
+            INNER JOIN services AS s ON s.id = ps.service_id
+            INNER JOIN provider_service_areas AS pa ON pa.provider_id = p.id
+            WHERE p.status = 'approved'
+              AND ps.service_id = ?
+              AND pa.zip_code = ?
+              AND s.is_active = 1
+            GROUP BY p.id, p.business_name, p.description, p.primary_zip_code
+            ORDER BY p.business_name COLLATE NOCASE
+            """,
+            (service_id, zip_code),
+        ).fetchall()
+    return [dict(row) for row in rows]

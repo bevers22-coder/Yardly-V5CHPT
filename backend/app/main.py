@@ -21,20 +21,29 @@ app = FastAPI(
     version=APP_VERSION,
 )
 
-configured_origins = [
-    origin.strip()
-    for origin in os.getenv("YARDLY_CORS_ORIGINS", "").split(",")
-    if origin.strip()
-]
-allowed_origins = configured_origins or [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+def cors_configuration(origins_value: str | None = None) -> tuple[list[str], str | None]:
+    """Use explicit production origins; allow Codespaces only in local development."""
+    configured_origins = [
+        origin.strip()
+        for origin in (origins_value or "").split(",")
+        if origin.strip()
+    ]
+    if configured_origins:
+        return configured_origins, None
+    return (
+        ["http://localhost:5173", "http://127.0.0.1:5173"],
+        r"https://.*\\.app\\.github\\.dev",
+    )
+
+
+allowed_origins, allowed_origin_regex = cors_configuration(
+    os.getenv("YARDLY_CORS_ORIGINS")
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_origin_regex=r"https://.*\.app\.github\.dev",
+    allow_origin_regex=allowed_origin_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],

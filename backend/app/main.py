@@ -71,7 +71,7 @@ class SearchCreate(BaseModel):
 class ProviderProfileUpdate(BaseModel):
     business_name: str = Field(min_length=2, max_length=100, strip_whitespace=True)
     description: str = Field(default="", max_length=500)
-    primary_zip_code: str = Field(pattern=r"^\\d{5}$")
+    primary_zip_code: str = Field(pattern=r"^\d{5}$")
     additional_zip_codes: list[str] = Field(default_factory=list, max_length=9)
     service_ids: list[str] = Field(min_length=1, max_length=4)
     availability_note: str = Field(default="", max_length=240)

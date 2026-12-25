@@ -19,6 +19,15 @@ function App() {
     catch { return false; }
   });
   const [notice, setNotice] = useState(null);
+  const [providerResults, setProviderResults] = useState(null);
+  const [providerSearchZip, setProviderSearchZip] = useState("");
+  const [providerSearchService, setProviderSearchService] = useState("");
+  const [providerForm, setProviderForm] = useState({
+    business_name: "", contact_name: "", email: "", phone: "",
+    description: "", zip_code: "", service_ids: [],
+  });
+  const [providerSubmitting, setProviderSubmitting] = useState(false);
+  const [providerNotice, setProviderNotice] = useState(null);
 
   const selectedServiceDetails = useMemo(
     () => serviceOptions.find((service) => service.name === selectedService),
@@ -72,6 +81,7 @@ function App() {
 
     setIsSearching(true);
     setNotice(null);
+    setProviderResults(null);
     try {
       const response = await fetch("/api/searches", {
         method: "POST",
@@ -80,10 +90,25 @@ function App() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Yardly couldn't save your search.");
+      let matches = [];
+      try {
+        const directoryResponse = await fetch(
+          "/api/providers?service_id=" + encodeURIComponent(selectedServiceDetails.id) +
+          "&zip_code=" + encodeURIComponent(cleanZip)
+        );
+        if (directoryResponse.ok) {
+          const directoryData = await directoryResponse.json();
+          if (Array.isArray(directoryData.providers)) matches = directoryData.providers;
+        }
+      } catch { /* The saved search remains successful if discovery is temporarily unavailable. */ }
+      setProviderResults(matches);
+      setProviderSearchZip(cleanZip);
+      setProviderSearchService(selectedServiceDetails.name);
       setNotice({
         type: "success",
         title: "Your search was saved",
-        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " search for " + cleanZip + ". Provider matching is still being built, so no professionals have been contacted.",
+        message: "We saved your " + selectedServiceDetails.name.toLowerCase() + " search for " + cleanZip + ". " +
+          (matches.length ? "Here are the approved professionals currently listed for this area." : "There are no approved professionals listed for this exact service and ZIP code yet."),
       });
     } catch (error) {
       setNotice({
@@ -93,6 +118,34 @@ function App() {
       });
     } finally {
       setIsSearching(false);
+    }
+  }
+
+  async function handleProviderApplication(event) {
+    event.preventDefault();
+    if (providerForm.service_ids.length === 0) {
+      setProviderNotice({ type: "error", message: "Choose at least one service you offer." });
+      return;
+    }
+    setProviderSubmitting(true);
+    setProviderNotice(null);
+    try {
+      const response = await fetch("/api/provider-applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(providerForm),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "We couldn't submit your application.");
+      setProviderNotice({ type: "success", message: "Application received. Your details are private while the Yardly team reviews your application. Your profile will not appear in homeowner searches until approved." });
+      setProviderForm({
+        business_name: "", contact_name: "", email: "", phone: "",
+        description: "", zip_code: "", service_ids: [],
+      });
+    } catch (error) {
+      setProviderNotice({ type: "error", message: error.message || "Please try again when the Yardly API is available." });
+    } finally {
+      setProviderSubmitting(false);
     }
   }
 
@@ -142,6 +195,16 @@ function App() {
             </form>
             {selectedServiceDetails && <div className="selected-service-note"><span>Selected service</span><strong>{selectedServiceDetails.name}</strong><button type="button" onClick={() => setSelectedService("")}>Change</button></div>}
             {notice && <div className={"search-feedback " + notice.type} role={notice.type === "error" ? "alert" : "status"} aria-live="polite"><strong>{notice.title}</strong><span>{notice.message}</span></div>}
+            {providerResults && <div className="provider-results" aria-live="polite">
+              <div className="provider-results-heading"><strong>Local pros</strong><span>{providerSearchService} · {providerSearchZip}</span></div>
+              {providerResults.length === 0 ? <p>No approved pros are listed here yet. If you’re a local professional, you can apply below.</p> : providerResults.map((provider) => (
+                <article className="provider-result-card" key={provider.id}>
+                  <strong>{provider.business_name}</strong>
+                  {provider.description && <p>{provider.description}</p>}
+                  <small>{provider.services}</small>
+                </article>
+              ))}
+            </div>}
             <div className="trust-note"><span className="trust-check">✓</span><span>{apiStatus === "online" ? "Yardly API connected · search saving is available." : apiStatus === "offline" ? "Search preview available · API connection needed to save." : "Connecting to Yardly..."}</span></div>
             <p className="search-disclaimer">No booking or provider contact happens when you submit this early-access search.</p>
           </div>
@@ -196,7 +259,25 @@ function App() {
 
         <section className="pro-banner" id="pros">
           <div className="pro-copy"><div className="eyebrow">FOR THE PEOPLE WHO GET IT DONE</div><h2>Great work deserves<br /><em>to get noticed.</em></h2><p>Yardly is being built to help independent yard-care professionals meet more customers and grow their business.</p><div className="pro-benefits"><span><b>✓</b> Showcase your services</span><span><b>✓</b> Reach nearby homeowners</span><span><b>✓</b> Grow at your own pace</span></div></div>
-          <button onClick={() => showComingSoon("Professional sign-up")}>I’m a yard pro <span>↗</span></button><div className="banner-leaf">✳</div>
+          <form className="provider-form" onSubmit={handleProviderApplication}>
+            <h3>Apply to join the network</h3>
+            <p>Tell us a little about your business. New applications stay private until reviewed.</p>
+            <div className="provider-form-grid">
+              <label>Business name<input required minLength={2} maxLength={100} value={providerForm.business_name} onChange={(event) => setProviderForm({ ...providerForm, business_name: event.target.value })} /></label>
+              <label>Your name<input required minLength={2} maxLength={100} value={providerForm.contact_name} onChange={(event) => setProviderForm({ ...providerForm, contact_name: event.target.value })} /></label>
+              <label>Email<input type="email" required maxLength={254} autoComplete="email" value={providerForm.email} onChange={(event) => setProviderForm({ ...providerForm, email: event.target.value })} /></label>
+              <label>Phone<input type="tel" required minLength={7} maxLength={25} autoComplete="tel" value={providerForm.phone} onChange={(event) => setProviderForm({ ...providerForm, phone: event.target.value })} /></label>
+              <label>Primary ZIP code<input required inputMode="numeric" pattern="[0-9]{5}" maxLength={5} autoComplete="postal-code" value={providerForm.zip_code} onChange={(event) => setProviderForm({ ...providerForm, zip_code: event.target.value.replace(/[^0-9]/g, "").slice(0, 5) })} /></label>
+            </div>
+            <label className="provider-description-label">What work do you do?<textarea maxLength={500} rows={3} value={providerForm.description} onChange={(event) => setProviderForm({ ...providerForm, description: event.target.value })} placeholder="A short introduction to your services and experience." /></label>
+            <fieldset className="provider-service-options">
+              <legend>Services you offer</legend>
+              <div>{serviceOptions.map((service) => <label key={service.id}><input type="checkbox" checked={providerForm.service_ids.includes(service.id)} onChange={(event) => setProviderForm({ ...providerForm, service_ids: event.target.checked ? [...providerForm.service_ids, service.id] : providerForm.service_ids.filter((id) => id !== service.id) })} />{service.name}</label>)}</div>
+            </fieldset>
+            {providerNotice && <p className={"provider-form-notice " + providerNotice.type} role={providerNotice.type === "error" ? "alert" : "status"}>{providerNotice.message}</p>}
+            <button type="submit" disabled={providerSubmitting}>{providerSubmitting ? "Submitting..." : "Submit application"} <span>↗</span></button>
+            <small className="provider-privacy-note">Your contact details are used for application review and are not shown in public provider search. This early-access form is not yet a professional account.</small>
+          </form><div className="banner-leaf">✳</div>
         </section>
 
         <section className="faq-section" aria-labelledby="faq-title">
@@ -204,7 +285,7 @@ function App() {
           <div className="faq-list">
             <article><h3>Can I book a yard-care professional today?</h3><p>Not yet. Yardly is in active development. The current search form saves your service and ZIP code, but it does not contact providers or create a booking.</p></article>
             <article><h3>What happens to my search?</h3><p>It is saved in the development database so we can test the early search flow. It is not a confirmed service request.</p></article>
-            <article><h3>Are professional accounts open?</h3><p>Not yet. Professional profiles, homeowner accounts and the booking workflow are planned for upcoming development.</p></article>
+            <article><h3>Can professionals apply?</h3><p>Yes. Local professionals can submit an early-access application. Applications stay private and are not shown to homeowners until reviewed and approved. Full accounts and booking tools are still being built.</p></article>
           </div>
         </section>
       </main>

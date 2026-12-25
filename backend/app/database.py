@@ -1,7 +1,9 @@
 """Small SQLite persistence layer for Yardly's first marketplace workflows."""
 from __future__ import annotations
 
+import hashlib
 import os
+import secrets
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -92,6 +94,31 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
                 PRIMARY KEY (provider_id, zip_code)
             )
             """
+        )
+        provider_profile_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(providers)").fetchall()
+        }
+        if "availability_note" not in provider_profile_columns:
+            connection.execute(
+                "ALTER TABLE providers ADD COLUMN availability_note TEXT NOT NULL DEFAULT ''"
+            )
+        if "accepting_new_work" not in provider_profile_columns:
+            connection.execute(
+                "ALTER TABLE providers ADD COLUMN accepting_new_work INTEGER NOT NULL DEFAULT 1"
+            )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS provider_access_tokens (
+                token_hash TEXT PRIMARY KEY,
+                provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                revoked_at TEXT
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_provider_tokens_provider ON provider_access_tokens(provider_id)"
         )
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_providers_status ON providers(status)"
@@ -254,7 +281,8 @@ def get_public_provider_profile(
     with connect(database_path) as connection:
         provider = connection.execute(
             """
-            SELECT id, business_name, description, primary_zip_code
+            SELECT id, business_name, description, primary_zip_code,
+                   availability_note, accepting_new_work
             FROM providers
             WHERE id = ? AND status = 'approved'
             """,
@@ -286,6 +314,126 @@ def get_public_provider_profile(
         "services": [row["name"] for row in services],
         "service_area_zip_codes": [row["zip_code"] for row in areas],
     }
+
+
+def issue_provider_access_token(
+    provider_id: str,
+    created_at: str,
+    database_path: Path = DATABASE_PATH,
+) -> str | None:
+    """Create a one-time display access token for an approved professional."""
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        approved = connection.execute(
+            "SELECT 1 FROM providers WHERE id = ? AND status = 'approved'",
+            (provider_id,),
+        ).fetchone()
+        if approved is None:
+            return None
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        connection.execute(
+            """
+            INSERT INTO provider_access_tokens (token_hash, provider_id, created_at)
+            VALUES (?, ?, ?)
+            """,
+            (token_hash, provider_id, created_at),
+        )
+    return token
+
+
+def revoke_provider_access_tokens(
+    provider_id: str,
+    revoked_at: str,
+    database_path: Path = DATABASE_PATH,
+) -> int:
+    initialize_database(database_path)
+    with connect(database_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE provider_access_tokens
+            SET revoked_at = ?
+            WHERE provider_id = ? AND revoked_at IS NULL
+            """,
+            (revoked_at, provider_id),
+        )
+    return cursor.rowcount
+
+
+def get_provider_id_for_access_token(
+    token: str,
+    database_path: Path = DATABASE_PATH,
+) -> str | None:
+    initialize_database(database_path)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with connect(database_path) as connection:
+        row = connection.execute(
+            """
+            SELECT t.provider_id
+            FROM provider_access_tokens AS t
+            INNER JOIN providers AS p ON p.id = t.provider_id
+            WHERE t.token_hash = ? AND t.revoked_at IS NULL AND p.status = 'approved'
+            """,
+            (token_hash,),
+        ).fetchone()
+    return row["provider_id"] if row else None
+
+
+def update_provider_profile(
+    provider_id: str,
+    business_name: str,
+    description: str,
+    primary_zip_code: str,
+    additional_zip_codes: list[str],
+    service_ids: list[str],
+    availability_note: str,
+    accepting_new_work: bool,
+    database_path: Path = DATABASE_PATH,
+) -> bool:
+    """Update editable public fields for an approved professional only."""
+    initialize_database(database_path)
+    all_zips = [primary_zip_code, *additional_zip_codes]
+    if (
+        len(additional_zip_codes) > 9
+        or len(set(all_zips)) != len(all_zips)
+        or any(len(zip_code) != 5 or not zip_code.isdigit() for zip_code in all_zips)
+    ):
+        raise ValueError("Use one primary and up to 9 additional unique five-digit ZIP codes.")
+    with connect(database_path) as connection:
+        approved = connection.execute(
+            "SELECT 1 FROM providers WHERE id = ? AND status = 'approved'",
+            (provider_id,),
+        ).fetchone()
+        if approved is None:
+            return False
+        available_ids = {
+            row["id"]
+            for row in connection.execute(
+                "SELECT id FROM services WHERE is_active = 1"
+            ).fetchall()
+        }
+        if not service_ids or len(set(service_ids)) != len(service_ids) or not set(service_ids).issubset(available_ids):
+            raise ValueError("Choose one or more available services without duplicates.")
+        connection.execute(
+            """
+            UPDATE providers
+            SET business_name = ?, description = ?, primary_zip_code = ?,
+                availability_note = ?, accepting_new_work = ?
+            WHERE id = ? AND status = 'approved'
+            """,
+            (business_name, description, primary_zip_code, availability_note, int(accepting_new_work), provider_id),
+        )
+        connection.execute("DELETE FROM provider_services WHERE provider_id = ?", (provider_id,))
+        connection.executemany(
+            "INSERT INTO provider_services (provider_id, service_id) VALUES (?, ?)",
+            [(provider_id, service_id) for service_id in service_ids],
+        )
+        connection.execute("DELETE FROM provider_service_areas WHERE provider_id = ?", (provider_id,))
+        connection.executemany(
+            "INSERT INTO provider_service_areas (provider_id, zip_code) VALUES (?, ?)",
+            [(provider_id, zip_code) for zip_code in all_zips],
+        )
+    return True
 
 
 def list_pending_provider_applications(

@@ -283,6 +283,54 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json(), {"providers": expected})
         list_mock.assert_called_once_with("lawn-care", "60540")
 
+    def test_http_professional_profile_update_requires_access_token(self):
+        payload = {
+            "business_name": "Green Lawn Co",
+            "description": "Updated introduction",
+            "primary_zip_code": "60540",
+            "additional_zip_codes": ["60564"],
+            "service_ids": ["lawn-care"],
+            "availability_note": "Weekdays",
+            "accepting_new_work": True,
+        }
+        response = TestClient(app).patch("/api/provider/profile", json=payload)
+        self.assertEqual(response.status_code, 401)
+
+    def test_http_professional_profile_update_uses_authenticated_provider(self):
+        payload = {
+            "business_name": "Green Lawn Co",
+            "description": "Updated introduction",
+            "primary_zip_code": "60540",
+            "additional_zip_codes": ["60564"],
+            "service_ids": ["lawn-care"],
+            "availability_note": "Weekdays",
+            "accepting_new_work": False,
+        }
+        with patch("app.main.get_provider_id_for_access_token", return_value="provider-1"), patch(
+            "app.main.update_provider_profile", return_value=True
+        ) as update_mock:
+            response = TestClient(app).patch(
+                "/api/provider/profile",
+                json=payload,
+                headers={"Authorization": "Bearer private-token"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(update_mock.call_args.args[0], "provider-1")
+        self.assertFalse(update_mock.call_args.args[7])
+
+    def test_http_professional_profile_update_rejects_revoked_token(self):
+        payload = {
+            "business_name": "Green Lawn Co",
+            "primary_zip_code": "60540",
+            "service_ids": ["lawn-care"],
+        }
+        with patch("app.main.get_provider_id_for_access_token", return_value=None):
+            response = TestClient(app).patch(
+                "/api/provider/profile", json=payload,
+                headers={"Authorization": "Bearer revoked-token"},
+            )
+        self.assertEqual(response.status_code, 401)
+
     def test_http_provider_profile_returns_public_profile(self):
         expected = {
             "id": "provider-1",

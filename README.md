@@ -12,6 +12,43 @@ The project is being rebuilt as a responsive React + Vite frontend and a Python 
 - `backend/tests/` — backend API and database regression tests
 - `backend/data/` — local SQLite database (created automatically and not committed)
 
+## Keep your computer and GitHub in sync
+
+GitHub is the saved, shared copy of Yardly. A change made in a Codespace or on your computer is **not** saved to GitHub until it is committed and pushed. A GitHub commit is **not** copied onto your computer until you pull it.
+
+For a fresh local copy on Windows, install Git, open PowerShell in the folder where you want Yardly, and run:
+
+```powershell
+git clone https://github.com/bevers22-coder/Yardly-V5CHPT.git
+cd Yardly-V5CHPT
+git checkout main
+git pull origin main
+```
+
+For an existing Yardly folder, open its terminal and run:
+
+```powershell
+git status
+git fetch origin
+git checkout main
+git pull --ff-only origin main
+git log -1 --oneline
+```
+
+The final command should show the newest commit from GitHub. If Git says there are local changes or a merge conflict, stop before using reset/force commands; those can discard work. Save your local edits first, then resolve the conflict.
+
+To save your own edits back to GitHub:
+
+```powershell
+git add .
+git commit -m "Describe the Yardly change"
+git push origin main
+```
+
+In GitHub Codespaces, use the same commands in the integrated terminal. Changes in a Codespace are stored in that Codespace until committed and pushed; they are not automatically downloaded to your Windows computer. You can also download the current repository as a ZIP from [the main branch](https://github.com/bevers22-coder/Yardly-V5CHPT/archive/refs/heads/main.zip).
+
+For a complete step-by-step guide, see [docs/SAVING_AND_SYNCING.md](docs/SAVING_AND_SYNCING.md).
+
 ## Run the app in Codespaces
 
 ### 1. Install frontend dependencies
@@ -61,7 +98,6 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 - `GET /api/providers?service_id=lawn-care&zip_code=60540` — returns approved professionals matching the exact service and ZIP code; pending applications are never included.
 - `GET /api/providers/{provider_id}` — returns an approved public profile, including services, service areas, and availability; private contact details are excluded.
 - `GET /api/provider/profile` — returns the authenticated professional's own profile for editing when a valid staff-issued bearer token is supplied.
-- `PATCH /api/provider/profile` — updates the authenticated professional's public profile.
 - `PATCH /api/provider/profile` — lets an approved professional update their public profile with a private bearer token issued by trusted staff. Editable fields include business name, introduction, services, service ZIP codes, availability note, and whether they are accepting new work.
 
 Example request:

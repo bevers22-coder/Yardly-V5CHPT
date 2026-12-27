@@ -43,6 +43,24 @@ class ApiTests(unittest.TestCase):
         )
         self.assertTrue(cors.kwargs["allow_credentials"])
 
+    def test_cors_preflight_allows_professional_bearer_token_header(self):
+        response = TestClient(app).options(
+            "/api/provider/profile",
+            headers={
+                "Origin": "https://yardly-preview.app.github.dev",
+                "Access-Control-Request-Method": "PATCH",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.headers.get("access-control-allow-origin"),
+            "https://yardly-preview.app.github.dev",
+        )
+        allowed_headers = response.headers.get("access-control-allow-headers", "").lower()
+        self.assertIn("authorization", allowed_headers)
+        self.assertIn("content-type", allowed_headers)
+
     def test_provider_application_rejects_invalid_email_phone_and_zip(self):
         valid = {
             "business_name": "Green Lawn Co",

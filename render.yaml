@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: yardly
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: YARDLY_DATABASE_PATH
+        value: /tmp/yardly.sqlite3

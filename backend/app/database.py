@@ -261,6 +261,7 @@ def list_providers(
             INNER JOIN services AS s ON s.id = ps.service_id
             INNER JOIN provider_service_areas AS pa ON pa.provider_id = p.id
             WHERE p.status = 'approved'
+              AND p.accepting_new_work = 1
               AND ps.service_id = ?
               AND pa.zip_code = ?
               AND s.is_active = 1

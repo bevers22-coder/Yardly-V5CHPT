@@ -140,7 +140,11 @@ It checks that the homepage is served, the API and SQLite database are healthy, 
 
 ## Deploy a free preview on Render
 
-The repository includes a Render Blueprint at `render.yaml`. To create a preview:
+The repository includes a Render Blueprint at `render.yaml`. The Blueprint explicitly sets `rootDir: .` so Docker builds from the repository root.
+
+**Important for an already-created manual Web Service:** changing `render.yaml` does not automatically change that service's dashboard settings unless the service is managed by a linked Blueprint. If its deploy log says `Root directory 'App.jsx' does not exist`, open that service's **Settings → Build & Deploy → Root Directory**, clear the value completely (leave it blank), save, and redeploy. Keep Dockerfile Path as `./Dockerfile` and Docker Context Directory as `.`. Alternatively, create a new Blueprint from this repository; do not assume a manually-created service has adopted the Blueprint settings.
+
+To create a new preview using the Blueprint:
 
 1. Open [Render](https://render.com/) and sign in with GitHub.
 2. Choose **New → Blueprint**.

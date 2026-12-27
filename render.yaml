@@ -3,6 +3,7 @@ services:
     name: yardly
     runtime: docker
     plan: free
+    rootDir: .
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health

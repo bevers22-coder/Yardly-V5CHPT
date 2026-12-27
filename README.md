@@ -137,3 +137,16 @@ python scripts/smoke_test.py http://127.0.0.1:8000
 ```
 
 It checks that the homepage is served, the API and SQLite database are healthy, the service catalogue loads, and invalid ZIP input is rejected. It does not create a search record.
+
+## Deploy a free preview on Render
+
+The repository includes a Render Blueprint at `render.yaml`. To create a preview:
+
+1. Open [Render](https://render.com/) and sign in with GitHub.
+2. Choose **New → Blueprint**.
+3. Connect `bevers22-coder/Yardly-V5CHPT` and select the `main` branch.
+4. Review the Blueprint. It creates one Docker web service named `yardly` using the existing `Dockerfile`.
+5. Confirm the service uses the **Free** plan, then deploy the Blueprint.
+6. When deployment finishes, open the service URL and check that the homepage loads. The health check uses `/api/health`.
+
+**Preview-only data warning:** The free Render plan does not support persistent disks. This Blueprint therefore stores its temporary SQLite database at `/tmp/yardly.sqlite3`. Data such as provider applications and saved searches can be lost when the service restarts, spins down, or redeploys. Do not use this preview for real customer information or live marketplace operations. Persistent storage requires a paid service, or we must first migrate the application to a managed database such as PostgreSQL. No paid service or database is created by this Blueprint.

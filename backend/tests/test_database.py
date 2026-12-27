@@ -121,6 +121,21 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(len(list_providers("lawn-care", "60565", database_path)), 1)
             self.assertEqual(list_providers("lawn-care", "60566", database_path), [])
 
+    def test_provider_not_accepting_new_work_is_hidden_from_search(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "yardly-test.sqlite3"
+            save_provider_application(
+                "provider-unavailable", "Green Lawn Co", "Alex Green",
+                "alex@example.com", "555-555-0100", "", "60540",
+                ["lawn-care"], "2026-12-24T12:00:00+00:00", database_path,
+            )
+            with sqlite3.connect(database_path) as connection:
+                connection.execute(
+                    "UPDATE providers SET status='approved', accepting_new_work=0 WHERE id=?",
+                    ("provider-unavailable",),
+                )
+            self.assertEqual(list_providers("lawn-care", "60540", database_path), [])
+
     def test_public_profile_returns_only_approved_provider_details(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "yardly-test.sqlite3"

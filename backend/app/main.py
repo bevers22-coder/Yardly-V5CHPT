@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.database import (
+    DATABASE_PATH,
     check_database,
     get_public_provider_profile,
     get_provider_id_for_access_token,
@@ -21,7 +22,7 @@ from app.database import (
     update_provider_profile,
 )
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "dist"
 FRONTEND_INDEX = FRONTEND_DIST / "index.html"
 
@@ -121,12 +122,25 @@ def health_check():
             detail="Yardly is running, but its database is not ready.",
         ) from error
 
+    # Render free filesystems are ephemeral; production SQLite should live under /data.
+    try:
+        persistent_storage = DATABASE_PATH.resolve().is_relative_to(Path("/data"))
+    except OSError:
+        persistent_storage = False
+
     return {
         "status": "healthy",
         "service": "yardly-api",
         "version": APP_VERSION,
         "database": database,
         "frontend": FRONTEND_INDEX.is_file(),
+        "storage": {
+            "mode": "persistent_mount" if persistent_storage else "ephemeral_or_unmanaged",
+            "warning": None if persistent_storage else (
+                "SQLite is not configured under /data. Data may be lost when the service "
+                "restarts or redeploys; configure a persistent disk before collecting real customer information."
+            ),
+        },
     }
 
 

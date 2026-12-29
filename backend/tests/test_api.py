@@ -137,6 +137,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "healthy")
         self.assertEqual(response.json()["database"]["engine"], "sqlite")
+        self.assertIn(response.json()["storage"]["mode"], {"persistent_mount", "ephemeral_or_unmanaged"})
+        self.assertIn("warning", response.json()["storage"])
 
     def test_http_health_endpoint_returns_503_when_database_is_unavailable(self):
         with patch("app.main.check_database", side_effect=RuntimeError("offline")):

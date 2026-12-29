@@ -42,6 +42,7 @@ Stop with `Ctrl+C`. Re-run `docker compose up` and check the health endpoint aga
 - [ ] Open the public HTTPS homepage on desktop and mobile.
 - [ ] Confirm CSS, images/illustrations, navigation, theme toggle, and service cards render.
 - [ ] Open `/api/health` and confirm HTTP 200, database connected, and frontend true.
+- [ ] Check the `storage.mode` field. `persistent_mount` means SQLite is under `/data`; `ephemeral_or_unmanaged` is a warning that data can disappear after a restart or redeploy. Do not collect real customer information while the warning is present.
 - [ ] Open `/api/services` and confirm the four seeded services are returned.
 - [ ] Submit a five-digit ZIP search in the UI and confirm the success message.
 - [ ] Submit an invalid ZIP and confirm it is rejected.

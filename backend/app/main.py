@@ -66,7 +66,7 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_origin_regex=allowed_origin_regex,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -425,7 +425,7 @@ def post_job(payload: JobCreate, authorization: str | None = Header(default=None
     return {"job": job, "message": "Your job was submitted for safety review. It will appear publicly after approval."}
 
 
-@app.get("/api/jobs/mine")
+@app.get("/api/account/jobs")
 def my_jobs(authorization: str | None = Header(default=None)):
     account, _ = authenticated_account(authorization)
     require_active_role(account, "household")

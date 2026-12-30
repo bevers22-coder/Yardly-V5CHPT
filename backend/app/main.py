@@ -309,7 +309,7 @@ def update_own_provider_profile(
 
 class AccountCreate(BaseModel):
     display_name: str = Field(min_length=2, max_length=80, strip_whitespace=True)
-    email: str = Field(min_length=6, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(min_length=6, max_length=254, pattern=r"^[^@]+@[^@]+[.][^@]+$")
     password: str = Field(min_length=10, max_length=128)
     role: str = Field(pattern=r"^(teen|household)$")
     guardian_email: str = Field(default="", max_length=254)
@@ -324,7 +324,7 @@ class JobCreate(BaseModel):
     category: str = Field(min_length=2, max_length=40, pattern=r"^[a-z-]+$")
     pay_cents: int = Field(ge=500, le=50000)
     estimated_minutes: int = Field(ge=15, le=480)
-    zip_code: str = Field(pattern=r"^\\d{5}$")
+    zip_code: str = Field(pattern=r"^[0-9]{5}$")
 
 class JobApplicationCreate(BaseModel):
     note: str = Field(default="", max_length=500)
@@ -360,7 +360,7 @@ def require_active_role(account: dict, role: str):
 @app.post("/api/accounts", status_code=201)
 def register_account(payload: AccountCreate):
     if payload.role == "teen":
-        if not payload.guardian_email or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", payload.guardian_email):
+        if not payload.guardian_email or not re.fullmatch(r"[^@]+@[^@]+[.][^@]+", payload.guardian_email):
             raise HTTPException(status_code=422, detail="A valid parent or guardian email is required for teen accounts.")
         if payload.guardian_email.strip().lower() == payload.email.strip().lower():
             raise HTTPException(status_code=422, detail="Use a parent or guardian email different from the teen's email.")

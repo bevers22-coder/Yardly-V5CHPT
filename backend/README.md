@@ -36,7 +36,7 @@ The current API includes the first account and task workflows:
 - `DELETE /api/sessions/current` — revoke the current session.
 - `GET /api/jobs` and `GET /api/jobs/{job_id}` — browse approved, open jobs publicly.
 - `POST /api/jobs` — submit a household job for staff review.
-- `GET /api/jobs/mine` — list the household's own jobs.
+- `GET /api/account/jobs` — list the household's own jobs.
 - `POST /api/jobs/{job_id}/applications` — submit an application from an eligible teen account.
 
 Passwords are PBKDF2-SHA256 hashed; bearer tokens are stored as SHA-256 hashes and expire after 14 days. New household accounts remain pending email verification. Teen accounts additionally require guardian approval. Jobs remain private in pending review until approved by staff. Public job responses do not include street addresses, phone numbers, or email addresses.

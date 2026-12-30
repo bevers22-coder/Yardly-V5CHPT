@@ -1,4 +1,7 @@
 from datetime import datetime, timezone
+import re
+import secrets
+import sqlite3
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -22,7 +25,14 @@ from app.database import (
     update_provider_profile,
 )
 
-APP_VERSION = "0.4.0"
+from app.marketplace import (
+    apply_to_job, authenticate_account, create_account, create_job,
+    get_account_for_token, get_public_job, initialize_marketplace,
+    list_my_jobs, list_public_jobs, moderate_account, review_job,
+    revoke_session,
+)
+
+APP_VERSION = "0.5.0"
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "dist"
 FRONTEND_INDEX = FRONTEND_DIST / "index.html"
 
@@ -62,6 +72,7 @@ app.add_middleware(
 
 # Initialize the development database and seed the service catalogue.
 initialize_database()
+initialize_marketplace()
 
 
 class SearchCreate(BaseModel):
@@ -292,6 +303,173 @@ def update_own_provider_profile(
     if not updated:
         raise HTTPException(status_code=403, detail="Only approved professionals can edit a public profile.")
     return {"status": "updated", "message": "Your public professional profile was updated."}
+
+
+
+
+class AccountCreate(BaseModel):
+    display_name: str = Field(min_length=2, max_length=80, strip_whitespace=True)
+    email: str = Field(min_length=6, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    password: str = Field(min_length=10, max_length=128)
+    role: str = Field(pattern=r"^(teen|household)$")
+    guardian_email: str = Field(default="", max_length=254)
+
+class LoginCreate(BaseModel):
+    email: str = Field(min_length=6, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+class JobCreate(BaseModel):
+    title: str = Field(min_length=5, max_length=100, strip_whitespace=True)
+    description: str = Field(min_length=20, max_length=1200, strip_whitespace=True)
+    category: str = Field(min_length=2, max_length=40, pattern=r"^[a-z-]+$")
+    pay_cents: int = Field(ge=500, le=50000)
+    estimated_minutes: int = Field(ge=15, le=480)
+    zip_code: str = Field(pattern=r"^\\d{5}$")
+
+class JobApplicationCreate(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+class ModerationCreate(BaseModel):
+    action: str = Field(pattern=r"^(verify_email|approve_guardian|suspend)$")
+
+class JobReviewCreate(BaseModel):
+    decision: str = Field(pattern=r"^(open|rejected)$")
+
+
+def authenticated_account(authorization: str | None):
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="Sign in to continue.")
+    account = get_account_for_token(token)
+    if account is None:
+        raise HTTPException(status_code=401, detail="Your session is invalid or expired. Please sign in again.")
+    if account["status"] == "suspended":
+        raise HTTPException(status_code=403, detail="This account is suspended.")
+    return account, token
+
+
+def require_active_role(account: dict, role: str):
+    if account["role"] != role:
+        raise HTTPException(status_code=403, detail=f"This action requires a {role} account.")
+    if account["status"] != "active":
+        if account["role"] == "teen":
+            raise HTTPException(status_code=403, detail="Teen accounts need verified email and guardian approval before applying.")
+        raise HTTPException(status_code=403, detail="Verify your email before posting a job.")
+
+
+@app.post("/api/accounts", status_code=201)
+def register_account(payload: AccountCreate):
+    if payload.role == "teen":
+        if not payload.guardian_email or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", payload.guardian_email):
+            raise HTTPException(status_code=422, detail="A valid parent or guardian email is required for teen accounts.")
+        if payload.guardian_email.strip().lower() == payload.email.strip().lower():
+            raise HTTPException(status_code=422, detail="Use a parent or guardian email different from the teen's email.")
+    elif payload.guardian_email:
+        raise HTTPException(status_code=422, detail="Guardian email is only used for teen accounts.")
+    try:
+        account = create_account(payload.display_name, payload.email, payload.password,
+                                 payload.role, payload.guardian_email)
+    except sqlite3.IntegrityError as error:
+        raise HTTPException(status_code=409, detail="An account with that email already exists.") from error
+    return {"account": account, "message": (
+        "Account created. Email verification and guardian approval are required before teen applications are enabled."
+        if payload.role == "teen" else
+        "Account created. Email verification is required before job posting is enabled."
+    )}
+
+
+@app.post("/api/sessions")
+def login(payload: LoginCreate):
+    result = authenticate_account(payload.email, payload.password)
+    if result is None:
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    account, token = result
+    return {"account": account, "access_token": token, "token_type": "bearer", "expires_in_days": 14}
+
+
+@app.get("/api/accounts/me")
+def get_current_account(authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    return {"account": account}
+
+
+@app.delete("/api/sessions/current")
+def logout(authorization: str | None = Header(default=None)):
+    _, token = authenticated_account(authorization)
+    revoke_session(token)
+    return {"status": "signed_out"}
+
+
+@app.get("/api/jobs")
+def browse_jobs(
+    zip_code: str | None = Query(default=None, pattern=r"^\\d{5}$"),
+    category: str | None = Query(default=None, min_length=2, max_length=40, pattern=r"^[a-z-]+$"),
+):
+    return {"jobs": list_public_jobs(zip_code, category)}
+
+
+@app.get("/api/jobs/{job_id}")
+def read_job(job_id: str):
+    job = get_public_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="That job was not found or is no longer open.")
+    return {"job": job}
+
+
+@app.post("/api/jobs", status_code=201)
+def post_job(payload: JobCreate, authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    require_active_role(account, "household")
+    job = create_job(account["id"], payload.title, payload.description, payload.category,
+                     payload.pay_cents, payload.estimated_minutes, payload.zip_code)
+    return {"job": job, "message": "Your job was submitted for safety review. It will appear publicly after approval."}
+
+
+@app.get("/api/jobs/mine")
+def my_jobs(authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    require_active_role(account, "household")
+    return {"jobs": list_my_jobs(account["id"])}
+
+
+@app.post("/api/jobs/{job_id}/applications", status_code=201)
+def apply_for_job(job_id: str, payload: JobApplicationCreate,
+                  authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    require_active_role(account, "teen")
+    try:
+        application = apply_to_job(job_id, account["id"], payload.note)
+    except sqlite3.IntegrityError as error:
+        raise HTTPException(status_code=409, detail="You have already applied to this job.") from error
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return {"application": application}
+
+
+def require_admin(admin_key: str | None):
+    configured = os.getenv("YARDLY_ADMIN_API_KEY", "")
+    if not configured:
+        raise HTTPException(status_code=503, detail="Staff moderation is not configured.")
+    if not admin_key or not secrets.compare_digest(admin_key, configured):
+        raise HTTPException(status_code=401, detail="A valid staff key is required.")
+
+
+@app.post("/api/admin/accounts/{account_id}/moderation")
+def admin_moderate_account(account_id: str, payload: ModerationCreate,
+                           x_yardly_admin_key: str | None = Header(default=None)):
+    require_admin(x_yardly_admin_key)
+    if not moderate_account(account_id, payload.action):
+        raise HTTPException(status_code=404, detail="Account not found.")
+    return {"status": "updated", "account_id": account_id, "action": payload.action}
+
+
+@app.post("/api/admin/jobs/{job_id}/review")
+def admin_review_job(job_id: str, payload: JobReviewCreate,
+                     x_yardly_admin_key: str | None = Header(default=None)):
+    require_admin(x_yardly_admin_key)
+    if not review_job(job_id, payload.decision):
+        raise HTTPException(status_code=404, detail="Pending job not found.")
+    return {"status": payload.decision, "job_id": job_id}
 
 
 # Keep the API routes above this mount so /api requests are never handled as files.

@@ -1,0 +1,85 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.marketplace import (
+    apply_to_job, authenticate_account, create_account, create_job,
+    get_account_for_token, list_public_jobs, moderate_account,
+    review_job, revoke_session,
+)
+
+
+class MarketplacePersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = Path(self.temp.name) / "yardly-test.sqlite3"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def account(self, role="household", email="home@example.com", guardian_email=""):
+        return create_account("Test Neighbor", email, "correct-horse-battery", role,
+                              guardian_email, self.db)
+
+    def activate(self, account, role):
+        moderate_account(account["id"], "verify_email", self.db)
+        if role == "teen":
+            moderate_account(account["id"], "approve_guardian", self.db)
+
+    def test_password_is_hashed_and_login_issues_revocable_session(self):
+        account = self.account()
+        self.assertNotIn("password_hash", account)
+        self.assertEqual(account["status"], "pending_verification")
+        self.assertIsNone(authenticate_account("home@example.com", "wrong-password", self.db))
+        result = authenticate_account("HOME@example.com", "correct-horse-battery", self.db)
+        self.assertIsNotNone(result)
+        public, token = result
+        self.assertEqual(public["id"], account["id"])
+        self.assertEqual(get_account_for_token(token, self.db)["id"], account["id"])
+        self.assertTrue(revoke_session(token, self.db))
+        self.assertIsNone(get_account_for_token(token, self.db))
+
+    def test_teen_requires_email_and_guardian_approval_before_active(self):
+        teen = self.account("teen", "teen@example.com", "guardian@example.com")
+        self.assertEqual(teen["status"], "pending_guardian")
+        moderate_account(teen["id"], "verify_email", self.db)
+        self.assertEqual(get_account_for_token(
+            authenticate_account("teen@example.com", "correct-horse-battery", self.db)[1], self.db
+        )["status"], "pending_guardian")
+        moderate_account(teen["id"], "approve_guardian", self.db)
+        token = authenticate_account("teen@example.com", "correct-horse-battery", self.db)[1]
+        self.assertEqual(get_account_for_token(token, self.db)["status"], "active")
+
+    def test_job_is_private_until_review_and_public_after_approval(self):
+        household = self.account()
+        self.activate(household, "household")
+        job = create_job(household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db)
+        self.assertEqual(job["status"], "pending_review")
+        self.assertEqual(list_public_jobs(database_path=self.db), [])
+        self.assertTrue(review_job(job["id"], "open", self.db))
+        self.assertEqual(list_public_jobs("60540", "yard", self.db)[0]["id"], job["id"])
+        self.assertFalse(review_job(job["id"], "rejected", self.db))
+
+    def test_only_approved_teen_can_apply_and_duplicate_application_is_blocked(self):
+        household = self.account()
+        self.activate(household, "household")
+        job = create_job(household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db)
+        review_job(job["id"], "open", self.db)
+        teen = self.account("teen", "teen@example.com", "guardian@example.com")
+        self.activate(teen, "teen")
+        application = apply_to_job(job["id"], teen["id"], "I can help.", self.db)
+        self.assertEqual(application["status"], "pending")
+        with self.assertRaises(Exception):
+            apply_to_job(job["id"], teen["id"], "Again", self.db)
+
+    def test_job_review_rejects_invalid_decision(self):
+        with self.assertRaises(ValueError):
+            review_job("missing", "published", self.db)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -149,7 +149,7 @@ def list_public_jobs(zip_code=None,category=None,database_path:Path=DATABASE_PAT
     if category: clauses.append("j.category=?"); params.append(category)
     with connect(database_path) as db:
         rows=db.execute("""SELECT j.id,j.title,j.description,j.category,j.pay_cents,j.estimated_minutes,
-          j.zip_code,j.created_at,a.display_name AS homeowner_display_name FROM jobs j
+          j.zip_code,j.created_at,SUBSTR(a.display_name,1,INSTR(a.display_name || ' ',' ')-1) AS homeowner_first_name FROM jobs j
           JOIN accounts a ON a.id=j.homeowner_id WHERE """+" AND ".join(clauses)+
           " ORDER BY j.created_at DESC LIMIT 100",params).fetchall()
     return [dict(row) for row in rows]
@@ -158,7 +158,7 @@ def get_public_job(job_id,database_path:Path=DATABASE_PATH):
     initialize_marketplace(database_path)
     with connect(database_path) as db:
         row=db.execute("""SELECT j.id,j.title,j.description,j.category,j.pay_cents,j.estimated_minutes,
-          j.zip_code,j.created_at,a.display_name AS homeowner_display_name FROM jobs j
+          j.zip_code,j.created_at,SUBSTR(a.display_name,1,INSTR(a.display_name || ' ',' ')-1) AS homeowner_first_name FROM jobs j
           JOIN accounts a ON a.id=j.homeowner_id WHERE j.id=? AND j.status='open'""",(job_id,)).fetchone()
     return dict(row) if row else None
 
@@ -221,7 +221,7 @@ def list_job_applications(job_id, homeowner_id, database_path: Path = DATABASE_P
             return None
         rows = db.execute(
             """SELECT a.id, a.status, a.note, a.created_at,
-                      t.display_name AS teen_display_name
+                      SUBSTR(t.display_name,1,INSTR(t.display_name || ' ',' ')-1) AS teen_first_name
                FROM job_applications a
                JOIN accounts t ON t.id = a.teen_id
                WHERE a.job_id = ?

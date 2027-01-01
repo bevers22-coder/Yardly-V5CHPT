@@ -44,6 +44,7 @@ function App() {
         <button className="mobile-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">☰</button>
         <nav className={menuOpen ? "nav open" : "nav"}>
           <a href="#explore" onClick={() => setMenuOpen(false)}>Explore jobs</a>
+          <a href="#categories" onClick={() => setMenuOpen(false)}>Categories</a>
           <a href="#how" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="#safety" onClick={() => setMenuOpen(false)}>Safety</a>
         </nav>
@@ -102,7 +103,7 @@ function App() {
           <p className="demo-note">These are sample listings for preview only, not live or available jobs. No one can apply to or contact a homeowner through these examples.</p>
         </section>
 
-        <section className="categories-section">
+        <section className="categories-section" id="categories">
           <div className="section-top"><div><div className="eyebrow">A LITTLE HELP GOES A LONG WAY</div><h2>Find your kind <em>of task.</em></h2><p>Simple, age-appropriate ways to help around the neighborhood.</p></div></div>
           <div className="category-grid">{categories.map(c => <button key={c.id} className={"category-card " + c.tone} onClick={() => {setCategory(c.id);document.getElementById("explore")?.scrollIntoView({behavior:"smooth"});}}><span>{c.icon}</span><strong>{c.name}</strong><small>{c.description}</small><b>Explore tasks ↗</b></button>)}</div>
         </section>
@@ -119,6 +120,12 @@ function App() {
         <section className="safety-section" id="safety"><div className="safety-icon">🛡️</div><div><div className="eyebrow">SAFETY COMES FIRST</div><h2>Built around trust, <em>not guesswork.</em></h2><p>Yardly is being designed with age-appropriate tasks, identity checks, and guardian involvement as core parts of the experience. These safeguards must be in place before real jobs go live.</p></div><button className="button button-outline" onClick={() => openGate("safety")}>Our safety approach ↗</button></section>
       </main>
 
+      <nav className="mobile-tabs" aria-label="Main navigation">
+        <a href="#top" aria-label="Home"><span>⌂</span><small>Home</small></a>
+        <a href="#explore" aria-label="Explore tasks"><span>⌕</span><small>Explore</small></a>
+        <button onClick={() => openGate("post")} aria-label="Post a task"><span>＋</span><small>Post</small></button>
+        <button onClick={() => openGate("signup")} aria-label="Your account"><span>◉</span><small>Account</small></button>
+      </nav>
       <footer><a className="logo" href="#top"><span className="logo-mark">y</span> yardly<span className="dot">.</span></a><span>Neighbors helping neighbors.</span><span>© {new Date().getFullYear()} Yardly</span></footer>
 
       {modal && <div className="modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget) setModal(null);}}>

@@ -43,7 +43,7 @@ app = FastAPI(
 )
 
 def cors_configuration(origins_value: str | None = None) -> tuple[list[str], str | None]:
-    """Use explicit production origins; allow Codespaces only in local development."""
+    """Use configured production origins or loopback-only local development origins."""
     configured_origins = [
         origin.strip()
         for origin in (origins_value or "").split(",")

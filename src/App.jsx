@@ -46,6 +46,7 @@ function App() {
   const [usingSamples, setUsingSamples] = useState(false);
   const [apiReady, setApiReady] = useState(false);
   const [account, setAccount] = useState(null);
+  const [signupRole, setSignupRole] = useState("teen");
   const [token, setToken] = useState(() => window.sessionStorage.getItem("yardly_session") || "");
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
@@ -333,8 +334,8 @@ function App() {
           {authModal && <form className="auth-form" onSubmit={event => handleAuth(event, modal)}>
             {modal === "signup" && <>
               <label className="field">Your name<input name="display_name" minLength="2" maxLength="80" autoComplete="name" required placeholder="First and last name"/></label>
-              <label className="field">I am joining as<select name="role" required defaultValue="teen"><option value="teen">A teen looking for neighborhood tasks</option><option value="household">A household posting tasks</option></select></label>
-              <label className="field">Parent or guardian email (teen accounts only)<input name="guardian_email" type="email" autoComplete="email" placeholder="guardian@example.com"/></label>
+              <label className="field">I am joining as<select name="role" required value={signupRole} onChange={event => setSignupRole(event.target.value)}><option value="teen">A teen looking for neighborhood tasks</option><option value="household">A household posting tasks</option></select></label>
+              {signupRole === "teen" && <label className="field">Parent or guardian email<input name="guardian_email" type="email" autoComplete="email" required placeholder="guardian@example.com"/></label>}
             </>}
             <label className="field">Email address<input name="email" type="email" autoComplete="email" required placeholder="you@example.com"/></label>
             <label className="field">Password<input name="password" type="password" minLength={modal === "signup" ? 10 : 1} maxLength="128" autoComplete={modal === "signup" ? "new-password" : "current-password"} required placeholder={modal === "signup" ? "At least 10 characters" : "Your password"}/></label>
@@ -342,7 +343,7 @@ function App() {
             <p className="form-switch">{modal === "signup" ? "Already have an account?" : "New to Yardly?"} <button type="button" onClick={() => openGate(modal === "signup" ? "login" : "signup")}>{modal === "signup" ? "Log in" : "Create an account"}</button></p>
           </form>}
 
-          {modal === "post" && (!account ? <div className="modal-status"><span>✓</span><div><strong>Sign in or create a household account</strong><small>Only verified active household accounts can submit a job.</small></div><button className="button modal-primary" onClick={() => openGate("signup")}>Create account</button></div> : account.role !== "household" ? <p>Only household accounts can post neighborhood tasks. Sign in with a household account to continue.</p> : account.status !== "active" ? <p>Your account is currently <strong>{account.status.replaceAll("_", " ")}</strong>. Email verification is required before posting jobs. Staff moderation is currently manual.</p> : <form className="auth-form" onSubmit={handlePost}>
+          {modal === "post" && (!account ? <div className="modal-status"><span>✓</span><div><strong>Sign in or create a household account</strong><small>Only verified active household accounts can submit a job.</small></div><button className="button modal-primary" onClick={() => { setSignupRole("household"); openGate("signup"); }}>Create household account</button></div> : account.role !== "household" ? <p>Only household accounts can post neighborhood tasks. Sign in with a household account to continue.</p> : account.status !== "active" ? <p>Your account is currently <strong>{account.status.replaceAll("_", " ")}</strong>. Email verification is required before posting jobs. Staff moderation is currently manual.</p> : <form className="auth-form" onSubmit={handlePost}>
             <label className="field">Task title<input name="title" minLength="5" maxLength="100" required placeholder="e.g. Help rake the front yard"/></label>
             <label className="field">Description<textarea name="description" minLength="20" maxLength="1200" required placeholder="Describe the task, tools provided and any important details."/></label>
             <div className="form-grid">

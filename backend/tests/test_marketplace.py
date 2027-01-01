@@ -101,8 +101,6 @@ class MarketplacePersistenceTests(unittest.TestCase):
         rows = list_my_applications(teen["id"], self.db)
         self.assertEqual(rows[0]["id"], application["id"])
         self.assertEqual(rows[0]["job_title"], "Help rake the front yard")
-        self.assertEqual(rows[0]["teen_first_name"], "Test")
-        self.assertNotIn("teen_display_name", rows[0])
         self.assertNotIn("homeowner_email", rows[0])
 
     def test_only_job_owner_can_view_or_decide_applications(self):
@@ -118,6 +116,9 @@ class MarketplacePersistenceTests(unittest.TestCase):
         self.activate(teen, "teen")
         application = apply_to_job(job["id"], teen["id"], "I can help.", self.db)
         self.assertIsNone(list_job_applications(job["id"], other["id"], self.db))
+        owner_rows = list_job_applications(job["id"], household["id"], self.db)
+        self.assertEqual(owner_rows[0]["teen_first_name"], "Test")
+        self.assertNotIn("teen_display_name", owner_rows[0])
         self.assertFalse(decide_job_application(application["id"], other["id"], "accepted", self.db))
 
     def test_accepting_one_applicant_fills_job_and_declines_other_pending_apps(self):

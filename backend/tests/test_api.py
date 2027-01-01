@@ -393,6 +393,18 @@ class ApiTests(unittest.TestCase):
         response = TestClient(app).get("/api/providers?service_id=lawn-care&zip_code=1234")
         self.assertEqual(response.status_code, 422)
 
+
+    def test_public_job_browse_accepts_valid_zip_code(self):
+        with patch("app.main.list_public_jobs", return_value=[]) as browse_mock:
+            response = TestClient(app).get("/api/jobs?zip_code=60540")
+        self.assertEqual(response.status_code, 200)
+        browse_mock.assert_called_once_with("60540", None)
+
+    def test_public_job_browse_rejects_invalid_zip_code(self):
+        response = TestClient(app).get("/api/jobs?zip_code=6054")
+        self.assertEqual(response.status_code, 422)
+
+
     def test_http_search_returns_404_for_unknown_service(self):
         with patch("app.main.list_services", return_value=[]):
             response = TestClient(app).post(

@@ -187,3 +187,78 @@ def list_my_jobs(account_id,database_path:Path=DATABASE_PATH):
         rows=db.execute("""SELECT id,title,description,category,pay_cents,estimated_minutes,zip_code,status,created_at
           FROM jobs WHERE homeowner_id=? ORDER BY created_at DESC""",(account_id,)).fetchall()
     return [dict(row) for row in rows]
+
+
+def list_my_applications(teen_id, database_path: Path = DATABASE_PATH):
+    """Return a teen's own applications without exposing private homeowner details."""
+    initialize_marketplace(database_path)
+    with connect(database_path) as db:
+        rows = db.execute(
+            """SELECT a.id, a.job_id, a.status, a.note, a.created_at,
+                      j.title AS job_title, j.category, j.pay_cents,
+                      j.estimated_minutes, j.zip_code, j.status AS job_status
+               FROM job_applications a
+               JOIN jobs j ON j.id = a.job_id
+               WHERE a.teen_id = ?
+               ORDER BY a.created_at DESC
+               LIMIT 100""",
+            (teen_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_job_applications(job_id, homeowner_id, database_path: Path = DATABASE_PATH):
+    """Return minimal applicant details only to the household that owns the job."""
+    initialize_marketplace(database_path)
+    with connect(database_path) as db:
+        job = db.execute(
+            "SELECT id FROM jobs WHERE id = ? AND homeowner_id = ?",
+            (job_id, homeowner_id),
+        ).fetchone()
+        if job is None:
+            return None
+        rows = db.execute(
+            """SELECT a.id, a.status, a.note, a.created_at,
+                      t.display_name AS teen_display_name
+               FROM job_applications a
+               JOIN accounts t ON t.id = a.teen_id
+               WHERE a.job_id = ?
+               ORDER BY a.created_at ASC
+               LIMIT 100""",
+            (job_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def decide_job_application(application_id, homeowner_id, decision,
+                           database_path: Path = DATABASE_PATH):
+    """Atomically accept or decline an application owned by this household."""
+    if decision not in {"accepted", "declined"}:
+        raise ValueError("Application decision must be accepted or declined.")
+    initialize_marketplace(database_path)
+    with connect(database_path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        application = db.execute(
+            """SELECT a.job_id FROM job_applications a
+               JOIN jobs j ON j.id = a.job_id
+               WHERE a.id = ? AND j.homeowner_id = ?
+                 AND a.status = 'pending' AND j.status = 'open'""",
+            (application_id, homeowner_id),
+        ).fetchone()
+        if application is None:
+            return False
+        job_id = application["job_id"]
+        changed = db.execute(
+            "UPDATE job_applications SET status = ? WHERE id = ? AND status = 'pending'",
+            (decision, application_id),
+        ).rowcount
+        if changed != 1:
+            return False
+        if decision == "accepted":
+            db.execute("UPDATE jobs SET status = 'filled' WHERE id = ? AND status = 'open'", (job_id,))
+            db.execute(
+                "UPDATE job_applications SET status = 'declined' "
+                "WHERE job_id = ? AND id != ? AND status = 'pending'",
+                (job_id, application_id),
+            )
+    return True

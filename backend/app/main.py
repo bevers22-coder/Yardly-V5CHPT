@@ -28,8 +28,8 @@ from app.database import (
 from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
     get_account_for_token, get_public_job, initialize_marketplace,
-    list_my_jobs, list_public_jobs, moderate_account, review_job,
-    revoke_session,
+    list_my_applications, list_job_applications, list_my_jobs, list_public_jobs,
+    moderate_account, review_job, decide_job_application, revoke_session,
 )
 
 APP_VERSION = "0.5.0"
@@ -335,6 +335,9 @@ class ModerationCreate(BaseModel):
 class JobReviewCreate(BaseModel):
     decision: str = Field(pattern=r"^(open|rejected)$")
 
+class ApplicationDecisionCreate(BaseModel):
+    decision: str = Field(pattern=r"^(accepted|declined)$")
+
 
 def authenticated_account(authorization: str | None):
     scheme, _, token = (authorization or "").partition(" ")
@@ -430,6 +433,37 @@ def my_jobs(authorization: str | None = Header(default=None)):
     account, _ = authenticated_account(authorization)
     require_active_role(account, "household")
     return {"jobs": list_my_jobs(account["id"])}
+
+
+
+@app.get("/api/account/applications")
+def my_applications(authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    require_active_role(account, "teen")
+    return {"applications": list_my_applications(account["id"])}
+
+
+@app.get("/api/account/jobs/{job_id}/applications")
+def applications_for_my_job(job_id: str, authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    require_active_role(account, "household")
+    applications = list_job_applications(job_id, account["id"])
+    if applications is None:
+        raise HTTPException(status_code=404, detail="That job was not found in your account.")
+    return {"applications": applications}
+
+
+@app.patch("/api/account/applications/{application_id}")
+def update_my_job_application(
+    application_id: str,
+    payload: ApplicationDecisionCreate,
+    authorization: str | None = Header(default=None),
+):
+    account, _ = authenticated_account(authorization)
+    require_active_role(account, "household")
+    if not decide_job_application(application_id, account["id"], payload.decision):
+        raise HTTPException(status_code=404, detail="Pending application or open job not found.")
+    return {"status": payload.decision, "application_id": application_id}
 
 
 @app.post("/api/jobs/{job_id}/applications", status_code=201)

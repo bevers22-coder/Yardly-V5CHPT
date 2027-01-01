@@ -99,6 +99,13 @@ Open the forwarded Vite port (5173). Vite proxies `/api` requests to the backend
 - `GET /api/providers/{provider_id}` — returns an approved public profile, including services, service areas, and availability; private contact details are excluded.
 - `GET /api/provider/profile` — returns the authenticated professional's own profile for editing when a valid staff-issued bearer token is supplied.
 - `PATCH /api/provider/profile` — lets an approved professional update their public profile with a private bearer token issued by trusted staff. Editable fields include business name, introduction, services, service ZIP codes, availability note, and whether they are accepting new work.
+- `POST /api/accounts` — creates a household or teen account; teen registration requires a separate parent/guardian email.
+- `POST /api/sessions`, `GET /api/accounts/me`, and `DELETE /api/sessions/current` — sign in, inspect the current account, and revoke the current session.
+- `GET /api/jobs` and `GET /api/jobs/{job_id}` — browse approved public jobs without signing in.
+- `POST /api/jobs` and `GET /api/account/jobs` — let an active household submit a job for review and view its own jobs.
+- `POST /api/jobs/{job_id}/applications` and `GET /api/account/applications` — let an active teen apply and review their own application history.
+- `GET /api/account/jobs/{job_id}/applications` — returns limited applicant details to the household that owns the job.
+- `PATCH /api/account/applications/{application_id}` — lets the owning household accept or decline a pending application. Accepting one applicant atomically fills the job and declines the remaining pending applications.
 
 Example request:
 

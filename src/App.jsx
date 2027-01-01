@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const categories = [
   { id: "yard", name: "Yard work", icon: "🌿", tone: "sage", description: "Mowing, weeding & yard tidy-ups" },
@@ -10,13 +10,29 @@ const categories = [
 ];
 
 const sampleJobs = [
-  { id: 1, title: "Help tidy up the backyard", category: "yard", pay: "$25", duration: "About 1 hour", distance: "Neighborhood example", icon: "🌱", tone: "sage", description: "Help rake leaves, gather small branches and leave the yard looking neat." },
-  { id: 2, title: "Walk a friendly family dog", category: "pets", pay: "$15", duration: "30 minutes", distance: "Neighborhood example", icon: "🐕", tone: "peach", description: "A short daytime walk with a friendly, familiar family dog." },
-  { id: 3, title: "Sweep the patio", category: "clean", pay: "$18", duration: "45 minutes", distance: "Neighborhood example", icon: "🧹", tone: "blue", description: "Sweep leaves and dirt from a small patio and arrange outdoor cushions." },
-  { id: 4, title: "Bring bins back after pickup", category: "home", pay: "$10", duration: "15 minutes", distance: "Neighborhood example", icon: "♻️", tone: "lavender", description: "Bring empty bins from the curb back beside the garage." },
-  { id: 5, title: "Water garden beds", category: "yard", pay: "$12", duration: "25 minutes", distance: "Neighborhood example", icon: "💧", tone: "yellow", description: "Water outdoor plants using the homeowner's hose and instructions." },
-  { id: 6, title: "Help decorate for the season", category: "seasonal", pay: "$30", duration: "About 1 hour", distance: "Neighborhood example", icon: "🎃", tone: "rose", description: "Help arrange simple outdoor decorations at ground level." },
+  { id: "sample-1", title: "Help tidy up the backyard", category: "yard", pay_cents: 2500, estimated_minutes: 60, zip_code: "", homeowner_display_name: "Yardly demo", description: "Help rake leaves, gather small branches and leave the yard looking neat.", sample: true },
+  { id: "sample-2", title: "Walk a friendly family dog", category: "pets", pay_cents: 1500, estimated_minutes: 30, zip_code: "", homeowner_display_name: "Yardly demo", description: "A short daytime walk with a friendly, familiar family dog.", sample: true },
+  { id: "sample-3", title: "Sweep the patio", category: "clean", pay_cents: 1800, estimated_minutes: 45, zip_code: "", homeowner_display_name: "Yardly demo", description: "Sweep leaves and dirt from a small patio and arrange outdoor cushions.", sample: true },
+  { id: "sample-4", title: "Bring bins back after pickup", category: "home", pay_cents: 1000, estimated_minutes: 15, zip_code: "", homeowner_display_name: "Yardly demo", description: "Bring empty bins from the curb back beside the garage.", sample: true },
 ];
+
+async function api(path, options = {}, token = "") {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.message || `Request failed (${response.status}).`);
+  return data;
+}
+
+function money(cents) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format((cents || 0) / 100);
+}
 
 function App() {
   const [category, setCategory] = useState("all");
@@ -26,16 +42,191 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [usingSamples, setUsingSamples] = useState(false);
+  const [apiReady, setApiReady] = useState(false);
+  const [account, setAccount] = useState(null);
+  const [token, setToken] = useState(() => window.sessionStorage.getItem("yardly_session") || "");
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formNotice, setFormNotice] = useState("");
+  const [myJobs, setMyJobs] = useState([]);
+  const [myApplications, setMyApplications] = useState([]);
+  const [applicationLists, setApplicationLists] = useState({});
+  const [dashboardLoading, setDashboardLoading] = useState(false);
 
-  const visibleJobs = useMemo(() => sampleJobs.filter((job) =>
-    (category === "all" || job.category === category) &&
+  const loadJobs = useCallback(async () => {
+    try {
+      const params = new URLSearchParams();
+      if (/^\d{5}$/.test(zip)) params.set("zip_code", zip);
+      if (category !== "all") params.set("category", category);
+      const data = await api(`/api/jobs${params.size ? `?${params}` : ""}`);
+      setJobs(data.jobs || []);
+      setUsingSamples(false);
+      setApiReady(true);
+    } catch {
+      setJobs(sampleJobs);
+      setUsingSamples(true);
+      setApiReady(false);
+    }
+  }, [zip, category]);
+
+  useEffect(() => { loadJobs(); }, [loadJobs]);
+
+  useEffect(() => {
+    if (!token) return;
+    api("/api/accounts/me", {}, token)
+      .then(data => setAccount(data.account))
+      .catch(() => {
+        window.sessionStorage.removeItem("yardly_session");
+        setToken("");
+        setAccount(null);
+      });
+  }, [token]);
+
+  const visibleJobs = useMemo(() => jobs.filter(job =>
     (job.title + " " + job.description).toLowerCase().includes(query.toLowerCase())
-  ), [category, query]);
+  ), [jobs, query]);
 
   function openGate(action, job = null) {
     setSelectedJob(job);
+    setFormError("");
+    setFormNotice("");
     setModal(action);
+    setMenuOpen(false);
   }
+
+  async function loadDashboard(currentAccount = account) {
+    if (!currentAccount || currentAccount.status !== "active") return;
+    setDashboardLoading(true);
+    try {
+      if (currentAccount.role === "household") {
+        const data = await api("/api/account/jobs", {}, token);
+        setMyJobs(data.jobs || []);
+        const entries = await Promise.all((data.jobs || []).map(async job => {
+          try {
+            const result = await api(`/api/account/jobs/${job.id}/applications`, {}, token);
+            return [job.id, result.applications || []];
+          } catch { return [job.id, []]; }
+        }));
+        setApplicationLists(Object.fromEntries(entries));
+      } else {
+        const data = await api("/api/account/applications", {}, token);
+        setMyApplications(data.applications || []);
+      }
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setDashboardLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (modal === "account" && account?.status === "active") loadDashboard(account);
+  }, [modal, account?.id, account?.status]);
+
+  async function handleAuth(event, mode) {
+    event.preventDefault();
+    setBusy(true);
+    setFormError("");
+    setFormNotice("");
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    try {
+      if (mode === "signup") {
+        await api("/api/accounts", { method: "POST", body: JSON.stringify({
+          display_name: values.display_name,
+          email: values.email,
+          password: values.password,
+          role: values.role,
+          guardian_email: values.guardian_email || "",
+        }) });
+      }
+      const result = await api("/api/sessions", { method: "POST", body: JSON.stringify({
+        email: values.email,
+        password: values.password,
+      }) });
+      window.sessionStorage.setItem("yardly_session", result.access_token);
+      setToken(result.access_token);
+      setAccount(result.account);
+      setFormNotice(mode === "signup" ? "Your account is created. Complete the required verification steps before posting or applying." : "Welcome back.");
+      setModal("account");
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePost(event) {
+    event.preventDefault();
+    setBusy(true);
+    setFormError("");
+    setFormNotice("");
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    try {
+      const result = await api("/api/jobs", { method: "POST", body: JSON.stringify({
+        title: values.title,
+        description: values.description,
+        category: values.category,
+        pay_cents: Math.round(Number(values.pay) * 100),
+        estimated_minutes: Number(values.minutes),
+        zip_code: values.zip_code,
+      }) }, token);
+      setFormNotice(result.message || "Your job was submitted for review.");
+      setSelectedJob(null);
+      setModal("account");
+      await loadDashboard(account);
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleApply(event) {
+    event.preventDefault();
+    if (!selectedJob || selectedJob.sample) return;
+    setBusy(true);
+    setFormError("");
+    setFormNotice("");
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    try {
+      await api(`/api/jobs/${selectedJob.id}/applications`, {
+        method: "POST", body: JSON.stringify({ note: values.note || "" }),
+      }, token);
+      setFormNotice("Your application was submitted. You can track it from your account.");
+      setModal("account");
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decideApplication(applicationId, decision) {
+    setFormError("");
+    try {
+      await api(`/api/account/applications/${applicationId}`, {
+        method: "PATCH", body: JSON.stringify({ decision }),
+      }, token);
+      await loadDashboard(account);
+    } catch (error) {
+      setFormError(error.message);
+    }
+  }
+
+  async function signOut() {
+    try { await api("/api/sessions/current", { method: "DELETE" }, token); } catch { /* Clear the local session even if the server session expired. */ }
+    window.sessionStorage.removeItem("yardly_session");
+    setToken("");
+    setAccount(null);
+    setMyJobs([]);
+    setMyApplications([]);
+    setModal(null);
+  }
+
+  const authModal = modal === "login" || modal === "signup";
+  const title = modal === "apply" ? "Apply for this task" : modal === "post" ? "Post a neighborhood task" : modal === "login" ? "Welcome back" : modal === "signup" ? "Create your Yardly account" : modal === "account" ? "Your Yardly account" : "Safety is part of the foundation";
 
   return (
     <div className={dark ? "app dark" : "app"}>
@@ -50,8 +241,8 @@ function App() {
         </nav>
         <div className="header-actions">
           <button className="icon-button" onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? "☀" : "◐"}</button>
-          <button className="text-button" onClick={() => openGate("login")}>Log in</button>
-          <button className="button button-small" onClick={() => openGate("signup")}>Join Yardly <span>↗</span></button>
+          {account ? <button className="text-button" onClick={() => openGate("account")}>My account</button> : <button className="text-button" onClick={() => openGate("login")}>Log in</button>}
+          {!account && <button className="button button-small" onClick={() => openGate("signup")}>Join Yardly <span>↗</span></button>}
         </div>
       </header>
 
@@ -79,8 +270,8 @@ function App() {
 
         <section className="browse-section" id="explore">
           <div className="section-top">
-            <div><div className="eyebrow">THE NEIGHBORHOOD BOARD</div><h2>What's happening <em>nearby?</em></h2><p>Explore example tasks and see how Yardly works before signing up.</p></div>
-            <span className="preview-label"><i></i> Preview mode</span>
+            <div><div className="eyebrow">THE NEIGHBORHOOD BOARD</div><h2>What's happening <em>nearby?</em></h2><p>Explore approved neighborhood jobs without creating an account.</p></div>
+            <span className="preview-label"><i></i> {apiReady ? "Live marketplace" : "Demo preview"}</span>
           </div>
           <div className="search-row">
             <label className="search-box"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search tasks..." aria-label="Search tasks"/></label>
@@ -91,16 +282,20 @@ function App() {
             {categories.map(item => <button key={item.id} className={category === item.id ? "category-chip active" : "category-chip"} onClick={() => setCategory(item.id)}>{item.icon} {item.name}</button>)}
           </div>
           <div className="job-grid">
-            {visibleJobs.map(job => <article className="job-card" key={job.id}>
-              <div className={"job-art " + job.tone}><span>{job.icon}</span><small>YARDLY TASK PREVIEW</small></div>
-              <div className="job-content"><div className="job-meta"><span>{categories.find(c => c.id === job.category)?.name}</span><span>Example listing</span></div>
-                <h3>{job.title}</h3><p>{job.description}</p>
-                <div className="job-bottom"><div><strong>{job.pay}</strong><small>{job.duration}</small></div><button onClick={() => openGate("apply", job)}>View & apply <span>↗</span></button></div>
-              </div>
-            </article>)}
+            {visibleJobs.map(job => {
+              const cat = categories.find(item => item.id === job.category) || categories[5];
+              return <article className="job-card" key={job.id}>
+                <div className={"job-art " + cat.tone}><span>{cat.icon}</span><small>{job.sample ? "YARDLY TASK PREVIEW" : "APPROVED NEIGHBORHOOD TASK"}</small></div>
+                <div className="job-content"><div className="job-meta"><span>{cat.name}</span><span>{job.sample ? "Example listing" : job.zip_code}</span></div>
+                  <h3>{job.title}</h3><p>{job.description}</p>
+                  <div className="job-bottom"><div><strong>{money(job.pay_cents)}</strong><small>{job.estimated_minutes} minutes</small></div><button onClick={() => openGate("apply", job)}>View & apply <span>↗</span></button></div>
+                </div>
+              </article>;
+            })}
           </div>
-          {visibleJobs.length === 0 && <div className="empty-state"><span>🔎</span><h3>No tasks found</h3><p>Try another search or choose a different category.</p><button className="button button-outline" onClick={() => {setQuery("");setCategory("all");}}>Clear filters</button></div>}
-          <p className="demo-note">These are sample listings for preview only, not live or available jobs. No one can apply to or contact a homeowner through these examples.</p>
+          {visibleJobs.length === 0 && <div className="empty-state"><span>🔎</span><h3>No tasks found</h3><p>Try another search or choose a different category.</p><button className="button button-outline" onClick={() => {setQuery("");setCategory("all");setZip("");}}>Clear filters</button></div>}
+          {usingSamples && <p className="demo-note">The API is not reachable right now, so these clearly marked sample tasks are shown for demonstration. They are not live jobs and cannot accept applications.</p>}
+          {!usingSamples && apiReady && jobs.length === 0 && <p className="demo-note">There are no approved live jobs matching these filters yet. Sample tasks are intentionally not mixed into live results.</p>}
         </section>
 
         <section className="categories-section" id="categories">
@@ -111,33 +306,77 @@ function App() {
         <section className="how-section" id="how">
           <div className="section-top"><div><div className="eyebrow">EASY AS 1, 2, 3</div><h2>Good things start <em>close to home.</em></h2></div></div>
           <div className="steps">
-            <article><span>01</span><div>🔎</div><h3>Explore</h3><p>Browse neighborhood task examples and find the kind of help you need.</p></article>
-            <article><span>02</span><div>🙌</div><h3>Join when ready</h3><p>Create an account only when you want to post a task or apply for one.</p></article>
-            <article><span>03</span><div>🌱</div><h3>Help your neighbors</h3><p>Connect through Yardly's planned, safety-first task experience.</p></article>
+            <article><span>01</span><div>🔎</div><h3>Explore</h3><p>Browse approved public tasks before creating an account.</p></article>
+            <article><span>02</span><div>🙌</div><h3>Join when ready</h3><p>Create an account when you want to post a task or apply for one.</p></article>
+            <article><span>03</span><div>🌱</div><h3>Help your neighbors</h3><p>Applications and new jobs go through the required account and safety checks.</p></article>
           </div>
         </section>
 
-        <section className="safety-section" id="safety"><div className="safety-icon">🛡️</div><div><div className="eyebrow">SAFETY COMES FIRST</div><h2>Built around trust, <em>not guesswork.</em></h2><p>Yardly is being designed with age-appropriate tasks, identity checks, and guardian involvement as core parts of the experience. These safeguards must be in place before real jobs go live.</p></div><button className="button button-outline" onClick={() => openGate("safety")}>Our safety approach ↗</button></section>
+        <section className="safety-section" id="safety"><div className="safety-icon">🛡️</div><div><div className="eyebrow">SAFETY COMES FIRST</div><h2>Built around trust, <em>not guesswork.</em></h2><p>Yardly is being designed with age-appropriate tasks, identity checks, and guardian involvement as core parts of the experience. Manual staff verification is still used in this preview; automated guardian and identity verification are not yet available.</p></div><button className="button button-outline" onClick={() => openGate("safety")}>Our safety approach ↗</button></section>
       </main>
 
       <nav className="mobile-tabs" aria-label="Main navigation">
         <a href="#top" aria-label="Home"><span>⌂</span><small>Home</small></a>
         <a href="#explore" aria-label="Explore tasks"><span>⌕</span><small>Explore</small></a>
         <button onClick={() => openGate("post")} aria-label="Post a task"><span>＋</span><small>Post</small></button>
-        <button onClick={() => openGate("signup")} aria-label="Your account"><span>◉</span><small>Account</small></button>
+        <button onClick={() => openGate("account")} aria-label="Your account"><span>◉</span><small>Account</small></button>
       </nav>
       <footer><a className="logo" href="#top"><span className="logo-mark">y</span> yardly<span className="dot">.</span></a><span>Neighbors helping neighbors.</span><span>© {new Date().getFullYear()} Yardly</span></footer>
 
-      {modal && <div className="modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget) setModal(null);}}>
+      {modal && <div className="modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget && !busy) setModal(null);}}>
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-          <button className="modal-close" onClick={() => setModal(null)} aria-label="Close">×</button>
-          <div className="modal-symbol">{modal === "apply" ? "🌱" : modal === "post" ? "🏡" : modal === "safety" ? "🛡️" : "✨"}</div>
+          <button className="modal-close" onClick={() => setModal(null)} aria-label="Close" disabled={busy}>×</button>
+          <div className="modal-symbol">{modal === "apply" ? "🌱" : modal === "post" ? "🏡" : modal === "safety" ? "🛡️" : modal === "account" ? "👋" : "✨"}</div>
           <div className="eyebrow">{modal === "apply" ? "READY TO GET STARTED?" : modal === "post" ? "HAVE A TASK?" : "WELCOME TO YARDLY"}</div>
-          <h2 id="modal-title">{modal === "apply" ? "Join to apply for a task" : modal === "post" ? "Join to post a task" : modal === "login" ? "Welcome back" : modal === "safety" ? "Safety is part of the foundation" : "Your neighborhood starts here"}</h2>
-          {selectedJob && <div className="modal-job"><strong>{selectedJob.title}</strong><span>{selectedJob.pay} · {selectedJob.duration}</span></div>}
-          <p>{modal === "safety" ? "Before real jobs launch, Yardly needs working identity verification, guardian permissions where required, safe task rules, reporting, and secure communication. We won't present sample listings as real opportunities." : "You can explore Yardly without an account. Account creation and secure applications are not connected in this build yet, so this preview won't collect your personal information or submit a real application."}</p>
-          {modal !== "safety" && <div className="modal-status"><span>✓</span><div><strong>You're still in preview mode</strong><small>Signup will open here once the secure account system is connected.</small></div></div>}
-          <button className="button modal-primary" onClick={() => setModal(null)}>Back to exploring</button>
+          <h2 id="modal-title">{title}</h2>
+
+          {authModal && <form className="auth-form" onSubmit={event => handleAuth(event, modal)}>
+            {modal === "signup" && <>
+              <label className="field">Your name<input name="display_name" minLength="2" maxLength="80" autoComplete="name" required placeholder="First and last name"/></label>
+              <label className="field">I am joining as<select name="role" required defaultValue="teen"><option value="teen">A teen looking for neighborhood tasks</option><option value="household">A household posting tasks</option></select></label>
+              <label className="field">Parent or guardian email (teen accounts only)<input name="guardian_email" type="email" autoComplete="email" placeholder="guardian@example.com"/></label>
+            </>}
+            <label className="field">Email address<input name="email" type="email" autoComplete="email" required placeholder="you@example.com"/></label>
+            <label className="field">Password<input name="password" type="password" minLength={modal === "signup" ? 10 : 1} maxLength="128" autoComplete={modal === "signup" ? "new-password" : "current-password"} required placeholder={modal === "signup" ? "At least 10 characters" : "Your password"}/></label>
+            <button className="button modal-primary" disabled={busy}>{busy ? "Please wait…" : modal === "signup" ? "Create account" : "Log in"}</button>
+            <p className="form-switch">{modal === "signup" ? "Already have an account?" : "New to Yardly?"} <button type="button" onClick={() => openGate(modal === "signup" ? "login" : "signup")}>{modal === "signup" ? "Log in" : "Create an account"}</button></p>
+          </form>}
+
+          {modal === "post" && (!account ? <div className="modal-status"><span>✓</span><div><strong>Sign in or create a household account</strong><small>Only verified active household accounts can submit a job.</small></div><button className="button modal-primary" onClick={() => openGate("signup")}>Create account</button></div> : account.role !== "household" ? <p>Only household accounts can post neighborhood tasks. Sign in with a household account to continue.</p> : account.status !== "active" ? <p>Your account is currently <strong>{account.status.replaceAll("_", " ")}</strong>. Email verification is required before posting jobs. Staff moderation is currently manual.</p> : <form className="auth-form" onSubmit={handlePost}>
+            <label className="field">Task title<input name="title" minLength="5" maxLength="100" required placeholder="e.g. Help rake the front yard"/></label>
+            <label className="field">Description<textarea name="description" minLength="20" maxLength="1200" required placeholder="Describe the task, tools provided and any important details."/></label>
+            <div className="form-grid">
+              <label className="field">Category<select name="category" defaultValue="yard">{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+              <label className="field">ZIP code<input name="zip_code" pattern="[0-9]{5}" inputMode="numeric" minLength="5" maxLength="5" required placeholder="60540"/></label>
+              <label className="field">Pay (USD)<input name="pay" type="number" min="5" max="500" step="1" required placeholder="25"/></label>
+              <label className="field">Estimated minutes<input name="minutes" type="number" min="15" max="480" step="15" required defaultValue="60"/></label>
+            </div>
+            <p className="form-help">Jobs are private until staff review and approval. Do not include your home address or private contact details in the public description.</p>
+            <button className="button modal-primary" disabled={busy}>{busy ? "Submitting…" : "Submit task for review"}</button>
+          </form>)}
+
+          {modal === "apply" && <>{selectedJob && <div className="modal-job"><strong>{selectedJob.title}</strong><span>{money(selectedJob.pay_cents)} · {selectedJob.estimated_minutes} minutes</span></div>}
+            {selectedJob?.sample ? <p>This is a demonstration listing, not a real job. It cannot accept applications.</p> : !account ? <div className="modal-status"><span>✓</span><div><strong>Sign in or create a teen account</strong><small>Only active teen accounts with verified email and guardian approval can apply.</small></div><button className="button modal-primary" onClick={() => openGate("signup")}>Create account</button></div> : account.role !== "teen" ? <p>Only teen accounts can apply for neighborhood tasks.</p> : account.status !== "active" ? <p>Your account is currently <strong>{account.status.replaceAll("_", " ")}</strong>. Email verification and guardian approval are required before applying. Staff moderation is currently manual.</p> : <form className="auth-form" onSubmit={handleApply}>
+              <label className="field">Message to the household (optional)<textarea name="note" maxLength="500" placeholder="Tell them briefly why you're a good fit."/></label>
+              <p className="form-help">Only apply if the task is age-appropriate and you have guardian permission. Do not share your personal contact information here.</p>
+              <button className="button modal-primary" disabled={busy}>{busy ? "Submitting…" : "Send application"}</button>
+            </form>}
+          </>}
+
+          {modal === "account" && <div className="account-panel">
+            {!account ? <><p>Sign in or create an account to see your jobs, applications and account status.</p><button className="button modal-primary" onClick={() => openGate("login")}>Log in</button><button className="button button-outline modal-primary" onClick={() => openGate("signup")}>Create account</button></> : <>
+              <div className="account-summary"><strong>{account.display_name}</strong><span>{account.email}</span><small>{account.role === "teen" ? "Teen account" : "Household account"} · {account.status.replaceAll("_", " ")}</small></div>
+              {account.status !== "active" && <p className="form-help">Some actions remain locked until required email verification and, for teen accounts, guardian approval are completed by the current manual staff process.</p>}
+              {dashboardLoading ? <p>Loading your activity…</p> : account.status === "active" && account.role === "household" ? <div className="dashboard-list"><h3>Your posted tasks</h3>{myJobs.length === 0 ? <p>You haven't posted any tasks yet.</p> : myJobs.map(job => <article key={job.id}><strong>{job.title}</strong><small>{money(job.pay_cents)} · {job.status.replaceAll("_", " ")}</small>{(applicationLists[job.id] || []).map(applicant => <div className="applicant-row" key={applicant.id}><span><b>{applicant.teen_display_name}</b><small>{applicant.note || "No message"} · {applicant.status}</small></span>{applicant.status === "pending" && job.status === "open" && <span className="decision-actions"><button onClick={() => decideApplication(applicant.id, "accepted")}>Accept</button><button onClick={() => decideApplication(applicant.id, "declined")}>Decline</button></span>}</div>)}</article>)}</div> : account.status === "active" && account.role === "teen" ? <div className="dashboard-list"><h3>Your applications</h3>{myApplications.length === 0 ? <p>You haven't applied to any tasks yet.</p> : myApplications.map(item => <article key={item.id}><strong>{item.job_title}</strong><small>{money(item.pay_cents)} · Application: {item.status} · Job: {item.job_status}</small></article>)}</div> : null}
+              <button className="button button-outline modal-primary" onClick={signOut}>Sign out</button>
+            </>}
+          </div>}
+
+          {modal === "safety" && <p>Before real jobs launch, Yardly needs verified identity, genuine guardian consent, age-appropriate task rules, reporting, and secure communication. The current account approval flow is manually controlled by staff and is not a substitute for a verified guardian portal or identity checks.</p>}
+
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          {formNotice && <p className="form-notice" role="status">{formNotice}</p>}
+          {modal !== "login" && modal !== "signup" && modal !== "post" && modal !== "apply" && modal !== "account" && <button className="button modal-primary" onClick={() => setModal(null)}>Back to exploring</button>}
         </section>
       </div>}
     </div>

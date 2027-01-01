@@ -33,7 +33,7 @@ class ApiTests(unittest.TestCase):
             origins,
             ["http://localhost:5173", "http://127.0.0.1:5173"],
         )
-        self.assertEqual(origin_regex, r"https://.*\.app\.github\.dev")
+        self.assertIsNone(origin_regex)
 
     def test_app_registers_cors_middleware(self):
         cors = next(

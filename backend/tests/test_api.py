@@ -405,6 +405,49 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
 
 
+
+    def test_teen_application_history_requires_active_teen_account(self):
+        with patch("app.main.authenticated_account", return_value=(
+            {"id": "teen-1", "role": "teen", "status": "active"}, "token"
+        )), patch("app.main.list_my_applications", return_value=[]) as list_mock:
+            response = TestClient(app).get(
+                "/api/account/applications",
+                headers={"Authorization": "Bearer test-token"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"applications": []})
+        list_mock.assert_called_once_with("teen-1")
+
+    def test_household_application_review_is_scoped_to_owned_job(self):
+        with patch("app.main.authenticated_account", return_value=(
+            {"id": "house-1", "role": "household", "status": "active"}, "token"
+        )), patch("app.main.list_job_applications", return_value=None):
+            response = TestClient(app).get(
+                "/api/account/jobs/not-owned/applications",
+                headers={"Authorization": "Bearer test-token"},
+            )
+        self.assertEqual(response.status_code, 404)
+
+    def test_household_can_decide_a_pending_application(self):
+        with patch("app.main.authenticated_account", return_value=(
+            {"id": "house-1", "role": "household", "status": "active"}, "token"
+        )), patch("app.main.decide_job_application", return_value=True) as decide_mock:
+            response = TestClient(app).patch(
+                "/api/account/applications/app-1",
+                json={"decision": "accepted"},
+                headers={"Authorization": "Bearer test-token"},
+            )
+        self.assertEqual(response.status_code, 200)
+        decide_mock.assert_called_once_with("app-1", "house-1", "accepted")
+
+    def test_application_decision_rejects_invalid_status(self):
+        response = TestClient(app).patch(
+            "/api/account/applications/app-1",
+            json={"decision": "maybe"},
+            headers={"Authorization": "Bearer test-token"},
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_http_search_returns_404_for_unknown_service(self):
         with patch("app.main.list_services", return_value=[]):
             response = TestClient(app).post(

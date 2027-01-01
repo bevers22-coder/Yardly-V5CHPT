@@ -131,6 +131,9 @@ def create_job(homeowner_id,title,description,category,pay_cents,estimated_minut
     initialize_marketplace(database_path)
     job_id,created_at=str(uuid4()),_stamp()
     with connect(database_path) as db:
+        owner = db.execute("SELECT role,status FROM accounts WHERE id=?", (homeowner_id,)).fetchone()
+        if owner is None or owner["role"] != "household" or owner["status"] != "active":
+            raise ValueError("Only an active household account can post a job.")
         db.execute("""INSERT INTO jobs(id,homeowner_id,title,description,category,pay_cents,estimated_minutes,zip_code,created_at)
           VALUES(?,?,?,?,?,?,?,?,?)""",(job_id,homeowner_id,title.strip(),description.strip(),category,pay_cents,estimated_minutes,zip_code,created_at))
         row=db.execute("""SELECT id,title,description,category,pay_cents,estimated_minutes,zip_code,status,created_at
@@ -168,8 +171,12 @@ def apply_to_job(job_id,teen_id,note="",database_path:Path=DATABASE_PATH):
     initialize_marketplace(database_path)
     application_id,created_at=str(uuid4()),_stamp()
     with connect(database_path) as db:
-        job=db.execute("SELECT status FROM jobs WHERE id=?",(job_id,)).fetchone()
+        teen=db.execute("SELECT role,status FROM accounts WHERE id=?",(teen_id,)).fetchone()
+        if teen is None or teen["role"]!="teen" or teen["status"]!="active":
+            raise ValueError("Only an active, approved teen account can apply.")
+        job=db.execute("SELECT status,homeowner_id FROM jobs WHERE id=?",(job_id,)).fetchone()
         if job is None or job["status"]!="open": raise ValueError("This job is not currently accepting applications.")
+        if job["homeowner_id"] == teen_id: raise ValueError("You cannot apply to your own job.")
         db.execute("INSERT INTO job_applications(id,job_id,teen_id,note,created_at) VALUES(?,?,?,?,?)",
           (application_id,job_id,teen_id,note.strip(),created_at))
     return {"id":application_id,"job_id":job_id,"status":"pending","created_at":created_at}

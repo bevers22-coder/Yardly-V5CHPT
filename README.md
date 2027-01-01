@@ -109,7 +109,11 @@ Example request:
 }
 ```
 
-A saved search is only an expression of interest. It does not contact providers, create a job, or book a service. Provider applications and an approved-provider directory foundation are implemented. Applications are not public listings until reviewed and approved. Full homeowner accounts, email verification, password recovery, and job workflows, messaging, and payments are not implemented yet. A limited professional profile-access flow is implemented: trusted staff can issue a private access token to an approved provider, and the provider can use it to update public profile details. Tokens are stored as SHA-256 hashes, displayed only once, and can be revoked by staff. This is an interim profile-management credential, not a full login/account system. Before public use of the application form, add a privacy policy, rate limiting/abuse protection, and authenticated staff review tools.
+A saved search is only an expression of interest. It does not contact providers or book a service. The marketplace backend now includes household and teen account records, password hashing, expiring/revocable bearer sessions, guardian-approval and email-verification status gates, household job posting, staff-reviewed job publication, and teen job applications. Public job browsing is read-only and does not require an account. Staff actions are protected by the `YARDLY_ADMIN_API_KEY` server-side secret. Important launch limitations remain: there is no email delivery/verification link or password recovery flow yet, guardian approval is currently a staff moderation action rather than a verified guardian portal, and identity verification, messaging, payments, application review dashboards, rate limiting, and abuse monitoring still need to be built. Do not treat the current status flags as proof of identity or use the preview for real teen/customer activity. Provider applications remain private until reviewed and approved; the interim provider profile token is separate from the household/teen account system.
+
+## Mobile-friendly preview and navigation
+
+The React interface is responsive down to narrow phone widths and includes a fixed four-item mobile navigation bar for Home, Explore, Post, and Account. The public preview remains browseable without signing in; protected actions lead to the account gate. This is responsive web UI, not a native iOS or Android app.
 
 ## Run backend tests
 

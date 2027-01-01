@@ -116,6 +116,8 @@ def moderate_account(account_id,action,database_path:Path=DATABASE_PATH):
     with connect(database_path) as db:
         row=db.execute("SELECT * FROM accounts WHERE id=?",(account_id,)).fetchone()
         if row is None: return False
+        if row["status"] == "suspended" and action != "suspend":
+            return False
         if action=="verify_email": db.execute("UPDATE accounts SET email_verified=1 WHERE id=?",(account_id,))
         elif action=="approve_guardian" and row["role"]=="teen":
             db.execute("UPDATE accounts SET guardian_approved=1 WHERE id=?",(account_id,))

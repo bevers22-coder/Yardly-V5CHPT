@@ -8,7 +8,7 @@ COPY src ./src
 RUN npm run build
 
 # Run the API and serve the compiled frontend from the same origin.
-FROM python:3.11-slim AS app
+FROM python:3.15-slim AS app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     YARDLY_DATABASE_PATH=/data/yardly.sqlite3

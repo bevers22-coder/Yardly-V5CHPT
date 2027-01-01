@@ -4,8 +4,9 @@ from pathlib import Path
 
 from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
-    get_account_for_token, list_public_jobs, moderate_account,
-    review_job, revoke_session,
+    get_account_for_token, list_job_applications, list_my_applications,
+    list_public_jobs, moderate_account, review_job, revoke_session,
+    decide_job_application,
 )
 
 
@@ -75,6 +76,56 @@ class MarketplacePersistenceTests(unittest.TestCase):
         self.assertEqual(application["status"], "pending")
         with self.assertRaises(Exception):
             apply_to_job(job["id"], teen["id"], "Again", self.db)
+
+
+    def test_teen_can_view_only_their_own_application_history(self):
+        household = self.account()
+        self.activate(household, "household")
+        job = create_job(household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db)
+        review_job(job["id"], "open", self.db)
+        teen = self.account("teen", "teen@example.com", "guardian@example.com")
+        self.activate(teen, "teen")
+        application = apply_to_job(job["id"], teen["id"], "Available Saturday.", self.db)
+        rows = list_my_applications(teen["id"], self.db)
+        self.assertEqual(rows[0]["id"], application["id"])
+        self.assertEqual(rows[0]["job_title"], "Help rake the front yard")
+        self.assertNotIn("homeowner_email", rows[0])
+
+    def test_only_job_owner_can_view_or_decide_applications(self):
+        household = self.account()
+        self.activate(household, "household")
+        other = self.account("household", "other@example.com")
+        self.activate(other, "household")
+        job = create_job(household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db)
+        review_job(job["id"], "open", self.db)
+        teen = self.account("teen", "teen@example.com", "guardian@example.com")
+        self.activate(teen, "teen")
+        application = apply_to_job(job["id"], teen["id"], "I can help.", self.db)
+        self.assertIsNone(list_job_applications(job["id"], other["id"], self.db))
+        self.assertFalse(decide_job_application(application["id"], other["id"], "accepted", self.db))
+
+    def test_accepting_one_applicant_fills_job_and_declines_other_pending_apps(self):
+        household = self.account()
+        self.activate(household, "household")
+        job = create_job(household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db)
+        review_job(job["id"], "open", self.db)
+        applicants = []
+        for index in range(2):
+            teen = self.account("teen", f"teen{index}@example.com", f"guardian{index}@example.com")
+            self.activate(teen, "teen")
+            applicants.append(apply_to_job(job["id"], teen["id"], "", self.db))
+        self.assertTrue(decide_job_application(applicants[0]["id"], household["id"], "accepted", self.db))
+        rows = list_job_applications(job["id"], household["id"], self.db)
+        statuses = {row["id"]: row["status"] for row in rows}
+        self.assertEqual(statuses[applicants[0]["id"]], "accepted")
+        self.assertEqual(statuses[applicants[1]["id"]], "declined")
+        self.assertFalse(decide_job_application(applicants[1]["id"], household["id"], "accepted", self.db))
 
     def test_job_review_rejects_invalid_decision(self):
         with self.assertRaises(ValueError):

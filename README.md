@@ -109,11 +109,11 @@ Example request:
 }
 ```
 
-A saved search is only an expression of interest. It does not contact providers or book a service. The marketplace backend now includes household and teen account records, password hashing, expiring/revocable bearer sessions, guardian-approval and email-verification status gates, household job posting, staff-reviewed job publication, and teen job applications. Public job browsing is read-only and does not require an account. Staff actions are protected by the `YARDLY_ADMIN_API_KEY` server-side secret. Important launch limitations remain: there is no email delivery/verification link or password recovery flow yet, guardian approval is currently a staff moderation action rather than a verified guardian portal, and identity verification, messaging, payments, application review dashboards, rate limiting, and abuse monitoring still need to be built. Do not treat the current status flags as proof of identity or use the preview for real teen/customer activity. Provider applications remain private until reviewed and approved; the interim provider profile token is separate from the household/teen account system.
+A saved search is only an expression of interest. It does not contact providers or book a service. The marketplace backend now includes household and teen account records, password hashing, expiring/revocable bearer sessions, guardian-approval and email-verification status gates, household job posting, staff-reviewed job publication, and teen job applications. Public job browsing is read-only and does not require an account. Staff actions are protected by the `YARDLY_ADMIN_API_KEY` server-side secret. Important launch limitations remain: there is no email delivery/verification link or password recovery flow yet, guardian approval is currently a staff moderation action rather than a verified guardian portal, and identity verification, messaging, payments, rate limiting, and abuse monitoring still need to be built. The React preview now connects to the account, job-posting, application-history, and household application-review APIs. Sessions are held in browser session storage for this early preview; a production authentication review and stronger session-delivery controls are still required. Do not treat the current status flags as proof of identity or use the preview for real teen/customer activity. Provider applications remain private until reviewed and approved; the interim provider profile token is separate from the household/teen account system.
 
 ## Mobile-friendly preview and navigation
 
-The React interface is responsive down to narrow phone widths and includes a fixed four-item mobile navigation bar for Home, Explore, Post, and Account. The public preview remains browseable without signing in; protected actions lead to the account gate. This is responsive web UI, not a native iOS or Android app.
+The React interface is responsive down to narrow phone widths and includes a fixed four-item mobile navigation bar for Home, Explore, Post, and Account. The public preview remains browseable without signing in; it loads approved live jobs from the API and clearly labels sample tasks if the API is unavailable. Signup, login, job posting, teen applications, household application review, and account activity are connected to the backend. This is responsive web UI, not a native iOS or Android app.
 
 ## Run backend tests
 
@@ -128,7 +128,7 @@ python -m unittest discover -s tests -v
 1. Establish the API, service catalogue, and persistent database.
 2. Add secure homeowner and professional accounts, application moderation, spam protection, and privacy controls.
 3. Expand professional self-service profile management, service areas, and availability (initial token-protected profile editing is now implemented).
-4. Build job posting, quotes/applications, hiring, and scheduling.
+4. Build job posting, applications, and basic household application decisions (initial posting and application review APIs/UI are now implemented); scheduling remains future work.
 5. Add messaging, notifications, reviews, and trust/safety workflows.
 6. Integrate payments and the marketplace commission workflow.
 7. Add production security, automated tests, monitoring, and deployment.

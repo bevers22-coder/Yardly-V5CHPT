@@ -402,7 +402,7 @@ def logout(authorization: str | None = Header(default=None)):
 
 @app.get("/api/jobs")
 def browse_jobs(
-    zip_code: str | None = Query(default=None, pattern=r"^\\d{5}$"),
+    zip_code: str | None = Query(default=None, pattern=r"^\d{5}$"),
     category: str | None = Query(default=None, min_length=2, max_length=40, pattern=r"^[a-z-]+$"),
 ):
     return {"jobs": list_public_jobs(zip_code, category)}

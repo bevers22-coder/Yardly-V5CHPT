@@ -101,6 +101,8 @@ class MarketplacePersistenceTests(unittest.TestCase):
         rows = list_my_applications(teen["id"], self.db)
         self.assertEqual(rows[0]["id"], application["id"])
         self.assertEqual(rows[0]["job_title"], "Help rake the front yard")
+        self.assertEqual(rows[0]["teen_first_name"], "Test")
+        self.assertNotIn("teen_display_name", rows[0])
         self.assertNotIn("homeowner_email", rows[0])
 
     def test_only_job_owner_can_view_or_decide_applications(self):

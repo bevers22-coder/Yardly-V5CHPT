@@ -81,5 +81,25 @@ class MarketplacePersistenceTests(unittest.TestCase):
             review_job("missing", "published", self.db)
 
 
+    def test_pending_household_cannot_create_jobs_through_persistence_layer(self):
+        household = self.account()
+        self.assertEqual(household["status"], "pending_verification")
+        with self.assertRaises(ValueError):
+            create_job(household["id"], "Help rake the front yard",
+                "Rake leaves into bags and tidy the front lawn area.", "yard",
+                2500, 60, "60540", self.db)
+
+    def test_pending_teen_cannot_apply_through_persistence_layer(self):
+        household = self.account()
+        self.activate(household, "household")
+        job = create_job(household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db)
+        review_job(job["id"], "open", self.db)
+        teen = self.account("teen", "teen@example.com", "guardian@example.com")
+        with self.assertRaises(ValueError):
+            apply_to_job(job["id"], teen["id"], "I can help.", self.db)
+
+
 if __name__ == "__main__":
     unittest.main()

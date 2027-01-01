@@ -27,7 +27,7 @@ class ApiTests(unittest.TestCase):
         )
         self.assertIsNone(origin_regex)
 
-    def test_default_cors_allows_local_frontend_and_codespaces(self):
+    def test_default_cors_allows_only_local_frontend_origins(self):
         origins, origin_regex = cors_configuration("")
         self.assertEqual(
             origins,
@@ -43,11 +43,11 @@ class ApiTests(unittest.TestCase):
         )
         self.assertTrue(cors.kwargs["allow_credentials"])
 
-    def test_cors_preflight_allows_professional_bearer_token_header(self):
+    def test_cors_preflight_allows_local_frontend_bearer_token_header(self):
         response = TestClient(app).options(
             "/api/provider/profile",
             headers={
-                "Origin": "https://yardly-preview.app.github.dev",
+                "Origin": "http://localhost:5173",
                 "Access-Control-Request-Method": "PATCH",
                 "Access-Control-Request-Headers": "authorization,content-type",
             },
@@ -55,7 +55,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.headers.get("access-control-allow-origin"),
-            "https://yardly-preview.app.github.dev",
+            "http://localhost:5173",
         )
         allowed_headers = response.headers.get("access-control-allow-headers", "").lower()
         self.assertIn("authorization", allowed_headers)

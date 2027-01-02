@@ -494,5 +494,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 422)
         self.assertEqual(same.status_code, 422)
 
+
+    def test_http_sign_out_everywhere_revokes_all_account_sessions(self):
+        account = {"id": "house-1", "role": "household", "status": "active"}
+        with patch("app.main.authenticated_account", return_value=(account, "current-token")), patch(
+            "app.main.revoke_all_sessions", return_value=3
+        ) as revoke_mock:
+            response = TestClient(app).delete(
+                "/api/sessions",
+                headers={"Authorization": "Bearer current-token"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "status": "signed_out_everywhere",
+            "revoked_sessions": 3,
+        })
+        revoke_mock.assert_called_once_with("house-1")
+
 if __name__ == "__main__":
     unittest.main()

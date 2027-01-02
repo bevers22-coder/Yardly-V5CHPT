@@ -173,6 +173,9 @@ def apply_to_job(job_id,teen_id,note="",database_path:Path=DATABASE_PATH):
     initialize_marketplace(database_path)
     application_id,created_at=str(uuid4()),_stamp()
     with connect(database_path) as db:
+        # Serialize the job-state check with acceptance so an application cannot
+        # slip in after another household has filled the job.
+        db.execute("BEGIN IMMEDIATE")
         teen=db.execute("SELECT role,status FROM accounts WHERE id=?",(teen_id,)).fetchone()
         if teen is None or teen["role"]!="teen" or teen["status"]!="active":
             raise ValueError("Only an active, approved teen account can apply.")

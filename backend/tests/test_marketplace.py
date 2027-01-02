@@ -5,7 +5,7 @@ from pathlib import Path
 from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
     get_account_for_token, list_job_applications, list_my_applications,
-    list_public_jobs, moderate_account, review_job, revoke_session, revoke_all_sessions,
+    list_public_jobs, moderate_account, review_job, revoke_session, revoke_all_sessions, change_account_password,
     decide_job_application,
 )
 
@@ -220,6 +220,34 @@ class MarketplacePersistenceTests(unittest.TestCase):
             self.assertIsNone(get_account_for_token(token, self.db))
         self.assertEqual(get_account_for_token(second_token, self.db)["id"], second["id"])
         self.assertEqual(revoke_all_sessions(first["id"], self.db), 0)
+
+
+    def test_password_change_requires_current_password_and_rotates_every_session(self):
+        account = self.account()
+        first_token = authenticate_account("home@example.com", "correct-horse-battery", self.db)[1]
+        second_token = authenticate_account("home@example.com", "correct-horse-battery", self.db)[1]
+
+        self.assertIsNone(change_account_password(
+            account["id"], "wrong-current-password", "a-new-secure-password", self.db
+        ))
+        result = change_account_password(
+            account["id"], "correct-horse-battery", "a-new-secure-password", self.db
+        )
+
+        self.assertIsNotNone(result)
+        updated_account, replacement_token = result
+        self.assertEqual(updated_account["id"], account["id"])
+        self.assertIsNone(get_account_for_token(first_token, self.db))
+        self.assertIsNone(get_account_for_token(second_token, self.db))
+        self.assertEqual(get_account_for_token(replacement_token, self.db)["id"], account["id"])
+        self.assertIsNone(authenticate_account(
+            "home@example.com", "correct-horse-battery", self.db
+        ))
+        self.assertIsNotNone(authenticate_account(
+            "home@example.com", "a-new-secure-password", self.db
+        ))
+
+
 
 
 if __name__ == "__main__":

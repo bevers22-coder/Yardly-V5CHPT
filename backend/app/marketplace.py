@@ -90,7 +90,7 @@ def authenticate_account(email,password,database_path:Path=DATABASE_PATH):
     initialize_marketplace(database_path)
     with connect(database_path) as db:
         row=db.execute("SELECT * FROM accounts WHERE email=? COLLATE NOCASE",(email.strip(),)).fetchone()
-        if row is None or not _verify_password(password,row["password_hash"]): return None
+        if row is None or row["status"] == "suspended" or not _verify_password(password,row["password_hash"]): return None
         token=secrets.token_urlsafe(40); now=_now()
         db.execute("INSERT INTO account_sessions VALUES(?,?,?,?,NULL)",
           (hashlib.sha256(token.encode()).hexdigest(),row["id"],_stamp(now),_stamp(now+timedelta(days=SESSION_DAYS))))
@@ -122,7 +122,14 @@ def moderate_account(account_id,action,database_path:Path=DATABASE_PATH):
         elif action=="approve_guardian" and row["role"]=="teen":
             db.execute("UPDATE accounts SET guardian_approved=1 WHERE id=?",(account_id,))
         elif action=="suspend":
-            db.execute("UPDATE accounts SET status='suspended' WHERE id=?",(account_id,)); return True
+            now = _stamp()
+            db.execute("UPDATE accounts SET status='suspended' WHERE id=?",(account_id,))
+            # Suspension immediately invalidates every device/session for this account.
+            db.execute(
+                "UPDATE account_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL",
+                (now, account_id),
+            )
+            return True
         else: raise ValueError("Unsupported account moderation action.")
         row=db.execute("SELECT * FROM accounts WHERE id=?",(account_id,)).fetchone()
         if row["email_verified"] and (row["role"]!="teen" or row["guardian_approved"]):

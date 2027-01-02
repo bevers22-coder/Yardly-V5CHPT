@@ -165,5 +165,46 @@ class MarketplacePersistenceTests(unittest.TestCase):
             apply_to_job(job["id"], teen["id"], "I can help.", self.db)
 
 
+    def test_case_insensitive_duplicate_email_is_rejected(self):
+        self.account(email="Neighbor@example.com")
+        with self.assertRaises(Exception):
+            self.account(email="neighbor@EXAMPLE.com")
+
+    def test_separate_accounts_receive_independent_revocable_sessions(self):
+        first = self.account(email="first@example.com")
+        second = self.account(email="second@example.com")
+        first_login = authenticate_account("first@example.com", "correct-horse-battery", self.db)
+        second_login = authenticate_account("second@example.com", "correct-horse-battery", self.db)
+        first_token = first_login[1]
+        second_token = second_login[1]
+
+        self.assertEqual(get_account_for_token(first_token, self.db)["id"], first["id"])
+        self.assertEqual(get_account_for_token(second_token, self.db)["id"], second["id"])
+        self.assertTrue(revoke_session(first_token, self.db))
+        self.assertIsNone(get_account_for_token(first_token, self.db))
+        self.assertEqual(get_account_for_token(second_token, self.db)["id"], second["id"])
+
+    def test_new_application_is_rejected_after_job_has_been_filled(self):
+        household = self.account()
+        self.activate(household, "household")
+        job = create_job(
+            household["id"], "Help rake the front yard",
+            "Rake leaves into bags and tidy the front lawn area.", "yard",
+            2500, 60, "60540", self.db,
+        )
+        review_job(job["id"], "open", self.db)
+
+        first_teen = self.account("teen", "first-teen@example.com", "guardian1@example.com")
+        second_teen = self.account("teen", "second-teen@example.com", "guardian2@example.com")
+        self.activate(first_teen, "teen")
+        self.activate(second_teen, "teen")
+        first_application = apply_to_job(job["id"], first_teen["id"], "", self.db)
+        self.assertTrue(
+            decide_job_application(first_application["id"], household["id"], "accepted", self.db)
+        )
+        with self.assertRaisesRegex(ValueError, "not currently accepting"):
+            apply_to_job(job["id"], second_teen["id"], "", self.db)
+
+
 if __name__ == "__main__":
     unittest.main()

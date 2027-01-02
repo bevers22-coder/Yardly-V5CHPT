@@ -30,6 +30,7 @@ from app.marketplace import (
     get_account_for_token, get_public_job, initialize_marketplace,
     list_my_applications, list_job_applications, list_my_jobs, list_public_jobs,
     moderate_account, review_job, decide_job_application, revoke_session, revoke_all_sessions, change_account_password,
+    LoginRateLimitedError,
 )
 
 APP_VERSION = "0.5.0"
@@ -388,7 +389,14 @@ def register_account(payload: AccountCreate):
 
 @app.post("/api/sessions")
 def login(payload: LoginCreate):
-    result = authenticate_account(payload.email, payload.password)
+    try:
+        result = authenticate_account(payload.email, payload.password)
+    except LoginRateLimitedError as error:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many unsuccessful sign-in attempts. Try again later.",
+            headers={"Retry-After": str(error.retry_after_seconds)},
+        ) from error
     if result is None:
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
     account, token = result

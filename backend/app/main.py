@@ -29,7 +29,7 @@ from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
     get_account_for_token, get_public_job, initialize_marketplace,
     list_my_applications, list_job_applications, list_my_jobs, list_public_jobs,
-    moderate_account, review_job, decide_job_application, revoke_session, revoke_all_sessions,
+    moderate_account, review_job, decide_job_application, revoke_session, revoke_all_sessions, change_account_password,
 )
 
 APP_VERSION = "0.5.0"
@@ -314,6 +314,11 @@ class AccountCreate(BaseModel):
     role: str = Field(pattern=r"^(teen|household)$")
     guardian_email: str = Field(default="", max_length=254)
 
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class LoginCreate(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     password: str = Field(min_length=1, max_length=128)
@@ -394,6 +399,27 @@ def login(payload: LoginCreate):
 def get_current_account(authorization: str | None = Header(default=None)):
     account, _ = authenticated_account(authorization)
     return {"account": account}
+
+
+@app.patch("/api/accounts/me/password")
+def update_my_password(
+    payload: PasswordChange,
+    authorization: str | None = Header(default=None),
+):
+    account, _ = authenticated_account(authorization)
+    result = change_account_password(
+        account["id"], payload.current_password, payload.new_password
+    )
+    if result is None:
+        raise HTTPException(status_code=400, detail="Current password is incorrect or the account is unavailable.")
+    updated_account, token = result
+    return {
+        "account": updated_account,
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in_days": 14,
+        "message": "Password updated. Other sessions have been signed out.",
+    }
 
 
 @app.delete("/api/sessions/current")

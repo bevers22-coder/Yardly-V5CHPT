@@ -458,5 +458,41 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
 
 
+    def test_household_cannot_read_teen_application_history(self):
+        with patch("app.main.authenticated_account", return_value=(
+            {"id": "house-1", "role": "household", "status": "active"}, "token"
+        )), patch("app.main.list_my_applications") as list_mock:
+            response = TestClient(app).get(
+                "/api/account/applications",
+                headers={"Authorization": "Bearer household-token"},
+            )
+        self.assertEqual(response.status_code, 403)
+        list_mock.assert_not_called()
+
+    def test_teen_cannot_read_household_job_dashboard(self):
+        with patch("app.main.authenticated_account", return_value=(
+            {"id": "teen-1", "role": "teen", "status": "active"}, "token"
+        )), patch("app.main.list_my_jobs") as list_mock:
+            response = TestClient(app).get(
+                "/api/account/jobs",
+                headers={"Authorization": "Bearer teen-token"},
+            )
+        self.assertEqual(response.status_code, 403)
+        list_mock.assert_not_called()
+
+    def test_teen_registration_rejects_missing_or_self_guardian_email(self):
+        base = {
+            "display_name": "Taylor Teen",
+            "email": "taylor@example.com",
+            "password": "a-long-test-password",
+            "role": "teen",
+        }
+        missing = TestClient(app).post("/api/accounts", json=base)
+        same = TestClient(app).post(
+            "/api/accounts", json={**base, "guardian_email": "TAYLOR@example.com"}
+        )
+        self.assertEqual(missing.status_code, 422)
+        self.assertEqual(same.status_code, 422)
+
 if __name__ == "__main__":
     unittest.main()

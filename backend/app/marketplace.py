@@ -9,6 +9,14 @@ from app.database import DATABASE_PATH, connect
 
 PASSWORD_ITERATIONS = 310_000
 SESSION_DAYS = 14
+LOGIN_ATTEMPT_LIMIT = 8
+LOGIN_WINDOW_MINUTES = 15
+
+
+class LoginRateLimitedError(Exception):
+    def __init__(self, retry_after_seconds: int):
+        self.retry_after_seconds = max(1, retry_after_seconds)
+        super().__init__("Too many unsuccessful sign-in attempts.")
 
 def _now():
     return datetime.now(timezone.utc)
@@ -48,6 +56,12 @@ def initialize_marketplace(database_path: Path = DATABASE_PATH) -> None:
           created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_account_sessions_account ON account_sessions(account_id);
+        CREATE TABLE IF NOT EXISTS account_login_attempts (
+          email_hash TEXT NOT NULL, attempted_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_login_attempts_email_time
+          ON account_login_attempts(email_hash, attempted_at);
+        CREATE INDEX IF NOT EXISTS idx_login_attempts_time ON account_login_attempts(attempted_at);
         CREATE TABLE IF NOT EXISTS jobs (
           id TEXT PRIMARY KEY, homeowner_id TEXT NOT NULL REFERENCES accounts(id),
           title TEXT NOT NULL CHECK(length(title) BETWEEN 5 AND 100),
@@ -87,11 +101,37 @@ def create_account(display_name,email,password,role,guardian_email="",database_p
     return _public_account(row)
 
 def authenticate_account(email,password,database_path:Path=DATABASE_PATH):
+    """Authenticate with an atomic, per-email limit on failed sign-in attempts."""
     initialize_marketplace(database_path)
+    normalized_email = email.strip().lower()
+    email_hash = hashlib.sha256(normalized_email.encode()).hexdigest()
     with connect(database_path) as db:
-        row=db.execute("SELECT * FROM accounts WHERE email=? COLLATE NOCASE",(email.strip(),)).fetchone()
-        if row is None or row["status"] == "suspended" or not _verify_password(password,row["password_hash"]): return None
-        token=secrets.token_urlsafe(40); now=_now()
+        # Serialize check + failure recording so concurrent requests cannot bypass the limit.
+        db.execute("BEGIN IMMEDIATE")
+        now = _now()
+        cutoff = _stamp(now - timedelta(minutes=LOGIN_WINDOW_MINUTES))
+        db.execute("DELETE FROM account_login_attempts WHERE attempted_at<=?", (cutoff,))
+        attempts = db.execute(
+            "SELECT COUNT(*) AS total, MIN(attempted_at) AS oldest "
+            "FROM account_login_attempts WHERE email_hash=? AND attempted_at>?",
+            (email_hash, cutoff),
+        ).fetchone()
+        if attempts["total"] >= LOGIN_ATTEMPT_LIMIT:
+            oldest = datetime.fromisoformat(attempts["oldest"])
+            retry_at = oldest + timedelta(minutes=LOGIN_WINDOW_MINUTES)
+            retry_after = int((retry_at - now).total_seconds()) + 1
+            raise LoginRateLimitedError(retry_after)
+
+        row=db.execute("SELECT * FROM accounts WHERE email=? COLLATE NOCASE",(normalized_email,)).fetchone()
+        if row is None or row["status"] == "suspended" or not _verify_password(password,row["password_hash"]):
+            db.execute(
+                "INSERT INTO account_login_attempts(email_hash,attempted_at) VALUES(?,?)",
+                (email_hash, _stamp(now)),
+            )
+            return None
+
+        db.execute("DELETE FROM account_login_attempts WHERE email_hash=?", (email_hash,))
+        token=secrets.token_urlsafe(40)
         db.execute("INSERT INTO account_sessions VALUES(?,?,?,?,NULL)",
           (hashlib.sha256(token.encode()).hexdigest(),row["id"],_stamp(now),_stamp(now+timedelta(days=SESSION_DAYS))))
     return _public_account(row),token

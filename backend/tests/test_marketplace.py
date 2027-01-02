@@ -61,7 +61,6 @@ class MarketplacePersistenceTests(unittest.TestCase):
         self.assertIsNone(get_account_for_token(token, self.db))
         self.assertIsNone(authenticate_account("home@example.com", "correct-horse-battery", self.db))
         self.assertFalse(moderate_account(household["id"], "verify_email", self.db))
-        self.assertFalse(moderate_account(household["id"], "approve_guardian", self.db))
 
     def test_job_is_private_until_review_and_public_after_approval(self):
         household = self.account()

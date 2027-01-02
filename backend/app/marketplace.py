@@ -111,6 +111,17 @@ def revoke_session(token,database_path:Path=DATABASE_PATH):
           (_stamp(),hashlib.sha256(token.encode()).hexdigest()))
     return cur.rowcount==1
 
+def revoke_all_sessions(account_id, database_path: Path = DATABASE_PATH):
+    """Revoke every active session belonging to one account."""
+    initialize_marketplace(database_path)
+    with connect(database_path) as db:
+        cur = db.execute(
+            "UPDATE account_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL",
+            (_stamp(), account_id),
+        )
+    return cur.rowcount
+
+
 def moderate_account(account_id,action,database_path:Path=DATABASE_PATH):
     initialize_marketplace(database_path)
     with connect(database_path) as db:

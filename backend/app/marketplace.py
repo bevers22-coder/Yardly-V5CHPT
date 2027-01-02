@@ -111,6 +111,36 @@ def revoke_session(token,database_path:Path=DATABASE_PATH):
           (_stamp(),hashlib.sha256(token.encode()).hexdigest()))
     return cur.rowcount==1
 
+def change_account_password(account_id, current_password, new_password,
+                            database_path: Path = DATABASE_PATH):
+    """Change a password and rotate all sessions, returning one fresh session token."""
+    initialize_marketplace(database_path)
+    with connect(database_path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
+        if row is None or row["status"] == "suspended":
+            return None
+        if not _verify_password(current_password, row["password_hash"]):
+            return None
+        db.execute(
+            "UPDATE accounts SET password_hash=? WHERE id=?",
+            (_hash_password(new_password), account_id),
+        )
+        now = _now()
+        db.execute(
+            "UPDATE account_sessions SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL",
+            (_stamp(now), account_id),
+        )
+        token = secrets.token_urlsafe(40)
+        db.execute(
+            "INSERT INTO account_sessions VALUES(?,?,?,?,NULL)",
+            (hashlib.sha256(token.encode()).hexdigest(), account_id,
+             _stamp(now), _stamp(now + timedelta(days=SESSION_DAYS))),
+        )
+        updated = db.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
+    return _public_account(updated), token
+
+
 def revoke_all_sessions(account_id, database_path: Path = DATABASE_PATH):
     """Revoke every active session belonging to one account."""
     initialize_marketplace(database_path)

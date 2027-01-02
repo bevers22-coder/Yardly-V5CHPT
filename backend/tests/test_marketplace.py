@@ -5,7 +5,7 @@ from pathlib import Path
 from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
     get_account_for_token, list_job_applications, list_my_applications,
-    list_public_jobs, moderate_account, review_job, revoke_session,
+    list_public_jobs, moderate_account, review_job, revoke_session, revoke_all_sessions,
     decide_job_application,
 )
 
@@ -205,6 +205,21 @@ class MarketplacePersistenceTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "not currently accepting"):
             apply_to_job(job["id"], second_teen["id"], "", self.db)
+
+    def test_revoke_all_sessions_invalidates_every_device_for_only_that_account(self):
+        first = self.account(email="first@example.com")
+        second = self.account(email="second@example.com")
+        first_tokens = [
+            authenticate_account("first@example.com", "correct-horse-battery", self.db)[1]
+            for _ in range(2)
+        ]
+        second_token = authenticate_account("second@example.com", "correct-horse-battery", self.db)[1]
+
+        self.assertEqual(revoke_all_sessions(first["id"], self.db), 2)
+        for token in first_tokens:
+            self.assertIsNone(get_account_for_token(token, self.db))
+        self.assertEqual(get_account_for_token(second_token, self.db)["id"], second["id"])
+        self.assertEqual(revoke_all_sessions(first["id"], self.db), 0)
 
 
 if __name__ == "__main__":

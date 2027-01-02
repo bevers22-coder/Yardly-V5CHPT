@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.marketplace import LoginRateLimitedError
+
 from app.main import (
     ProviderApplicationCreate,
     SearchCreate,
@@ -494,6 +496,19 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 422)
         self.assertEqual(same.status_code, 422)
 
+
+    def test_http_login_returns_retry_after_when_rate_limited(self):
+        with patch(
+            "app.main.authenticate_account",
+            side_effect=LoginRateLimitedError(90),
+        ):
+            response = TestClient(app).post(
+                "/api/sessions",
+                json={"email": "home@example.com", "password": "correct-horse-battery"},
+            )
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.headers.get("retry-after"), "90")
+        self.assertIn("Too many unsuccessful", response.json()["detail"])
 
     def test_http_sign_out_everywhere_revokes_all_account_sessions(self):
         account = {"id": "house-1", "role": "household", "status": "active"}

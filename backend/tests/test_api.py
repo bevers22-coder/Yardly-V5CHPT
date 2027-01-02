@@ -511,5 +511,42 @@ class ApiTests(unittest.TestCase):
         })
         revoke_mock.assert_called_once_with("house-1")
 
+    def test_http_password_change_returns_rotated_session(self):
+        account = {"id": "house-1", "role": "household", "status": "active"}
+        replacement = (account, "new-rotated-token")
+        with patch("app.main.authenticated_account", return_value=(account, "old-token")), patch(
+            "app.main.change_account_password", return_value=replacement
+        ) as change_mock:
+            response = TestClient(app).patch(
+                "/api/accounts/me/password",
+                json={
+                    "current_password": "old-password",
+                    "new_password": "a-new-secure-password",
+                },
+                headers={"Authorization": "Bearer old-token"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["access_token"], "new-rotated-token")
+        self.assertEqual(response.json()["message"], "Password updated. Other sessions have been signed out.")
+        change_mock.assert_called_once_with(
+            "house-1", "old-password", "a-new-secure-password"
+        )
+
+    def test_http_password_change_rejects_incorrect_current_password(self):
+        account = {"id": "house-1", "role": "household", "status": "active"}
+        with patch("app.main.authenticated_account", return_value=(account, "old-token")), patch(
+            "app.main.change_account_password", return_value=None
+        ):
+            response = TestClient(app).patch(
+                "/api/accounts/me/password",
+                json={
+                    "current_password": "wrong-password",
+                    "new_password": "a-new-secure-password",
+                },
+                headers={"Authorization": "Bearer old-token"},
+            )
+        self.assertEqual(response.status_code, 400)
+
+
 if __name__ == "__main__":
     unittest.main()

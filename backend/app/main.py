@@ -29,7 +29,7 @@ from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
     get_account_for_token, get_public_job, initialize_marketplace,
     list_my_applications, list_job_applications, list_my_jobs, list_public_jobs,
-    moderate_account, review_job, decide_job_application, revoke_session,
+    moderate_account, review_job, decide_job_application, revoke_session, revoke_all_sessions,
 )
 
 APP_VERSION = "0.5.0"
@@ -401,6 +401,12 @@ def logout(authorization: str | None = Header(default=None)):
     _, token = authenticated_account(authorization)
     revoke_session(token)
     return {"status": "signed_out"}
+
+@app.delete("/api/sessions")
+def logout_all_sessions(authorization: str | None = Header(default=None)):
+    account, _ = authenticated_account(authorization)
+    revoked_count = revoke_all_sessions(account["id"])
+    return {"status": "signed_out_everywhere", "revoked_sessions": revoked_count}
 
 
 @app.get("/api/jobs")

@@ -52,14 +52,16 @@ class MarketplacePersistenceTests(unittest.TestCase):
         self.assertEqual(get_account_for_token(token, self.db)["status"], "active")
 
 
-    def test_suspended_account_cannot_be_reactivated_by_verification_actions(self):
+    def test_suspended_account_cannot_login_or_reactivate_by_verification_actions(self):
         household = self.account()
+        login = authenticate_account("home@example.com", "correct-horse-battery", self.db)
+        self.assertIsNotNone(login)
+        token = login[1]
         self.assertTrue(moderate_account(household["id"], "suspend", self.db))
+        self.assertIsNone(get_account_for_token(token, self.db))
+        self.assertIsNone(authenticate_account("home@example.com", "correct-horse-battery", self.db))
         self.assertFalse(moderate_account(household["id"], "verify_email", self.db))
-        self.assertEqual(
-            authenticate_account("home@example.com", "correct-horse-battery", self.db)[0]["status"],
-            "suspended",
-        )
+        self.assertFalse(moderate_account(household["id"], "approve_guardian", self.db))
 
     def test_job_is_private_until_review_and_public_after_approval(self):
         household = self.account()

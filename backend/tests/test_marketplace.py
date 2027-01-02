@@ -6,7 +6,7 @@ from app.marketplace import (
     apply_to_job, authenticate_account, create_account, create_job,
     get_account_for_token, list_job_applications, list_my_applications,
     list_public_jobs, moderate_account, review_job, revoke_session, revoke_all_sessions, change_account_password,
-    decide_job_application,
+    decide_job_application, LoginRateLimitedError,
 )
 
 
@@ -39,6 +39,32 @@ class MarketplacePersistenceTests(unittest.TestCase):
         self.assertEqual(get_account_for_token(token, self.db)["id"], account["id"])
         self.assertTrue(revoke_session(token, self.db))
         self.assertIsNone(get_account_for_token(token, self.db))
+
+    def test_sign_in_is_rate_limited_after_eight_failed_attempts(self):
+        self.account()
+        for _ in range(8):
+            self.assertIsNone(authenticate_account(
+                "home@example.com", "incorrect-password", self.db
+            ))
+        with self.assertRaises(LoginRateLimitedError) as error:
+            authenticate_account("home@example.com", "correct-horse-battery", self.db)
+        self.assertGreater(error.exception.retry_after_seconds, 0)
+
+    def test_successful_sign_in_clears_previous_failed_attempts(self):
+        self.account()
+        for _ in range(7):
+            self.assertIsNone(authenticate_account(
+                "home@example.com", "incorrect-password", self.db
+            ))
+        self.assertIsNotNone(authenticate_account(
+            "home@example.com", "correct-horse-battery", self.db
+        ))
+        for _ in range(8):
+            self.assertIsNone(authenticate_account(
+                "home@example.com", "incorrect-password", self.db
+            ))
+        with self.assertRaises(LoginRateLimitedError):
+            authenticate_account("home@example.com", "correct-horse-battery", self.db)
 
     def test_teen_requires_email_and_guardian_approval_before_active(self):
         teen = self.account("teen", "teen@example.com", "guardian@example.com")
